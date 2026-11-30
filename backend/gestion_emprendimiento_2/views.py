@@ -1101,9 +1101,16 @@ class EmprendimientosMadurezMaximaView(APIView):
     )
 
     def get(self, request):
+        convocatoria = request.query_params.get("convocatoria", "").strip()
+        if convocatoria and not (convocatoria.isascii() and convocatoria.isdigit()):
+            return Response(
+                {"error": "El parámetro 'convocatoria' debe ser un número entero."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         filtros = {
             "tipo": request.query_params.get("tipo"),
-            "convocatoria": request.query_params.get("convocatoria"),
+            "convocatoria": convocatoria,
             "q": request.query_params.get("q") or request.query_params.get("search"),
         }
         queryset = consultar_emprendimientos_madurez_maxima(filtros=filtros)

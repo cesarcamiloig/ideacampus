@@ -485,7 +485,8 @@ def obtener_linea_tiempo_proyecto(id_proyecto=None, id_iniciativa=None, orden_as
 # HU-13: Consulta y Filtrado de Emprendimientos en Nivel Máximo de Madurez (M9)
 # ==============================================================================
 
-NIVELES_MADUREZ_MAXIMA = ("M9", "TRL 9", "TRL9", "M-9", "NIVEL 9")
+# "Nivel M9" es el valor que guarda la evaluación (RegistroMadurezCrearSerializer)
+NIVELES_MADUREZ_MAXIMA = ("M9", "Nivel M9", "TRL 9", "TRL9", "M-9", "Nivel 9")
 
 
 def consultar_emprendimientos_madurez_maxima(filtros=None):
@@ -501,13 +502,9 @@ def consultar_emprendimientos_madurez_maxima(filtros=None):
     from gestion_convocatorias.models import Iniciativa
 
     # Filtro insensible a mayúsculas/minúsculas para el nivel máximo de madurez
-    filtro_madurez = (
-        Q(etapa_actual__iexact="M9") |
-        Q(etapa_actual__iexact="TRL 9") |
-        Q(etapa_actual__iexact="TRL9") |
-        Q(etapa_actual__iexact="M-9") |
-        Q(etapa_actual__iexact="Nivel 9")
-    )
+    filtro_madurez = Q()
+    for nivel in NIVELES_MADUREZ_MAXIMA:
+        filtro_madurez |= Q(etapa_actual__iexact=nivel)
 
     qs = (
         Iniciativa.objects.filter(filtro_madurez)

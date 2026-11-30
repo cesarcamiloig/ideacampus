@@ -1765,3 +1765,45 @@ class EmprendimientosMadurezMaximaTests(APITestCase):
         res_inic = self.client.get("/api/iniciativas/madurez-maxima/")
         self.assertEqual(res_inic.status_code, status.HTTP_200_OK)
         self.assertEqual(len(res_inic.data), 2)
+
+    def test_incluye_nivel_registrado_por_la_evaluacion(self):
+        """
+        HU-13 / HU-11: Una iniciativa llevada a M9 por el registro de madurez de la evaluación
+        (que guarda "Nivel M9") debe aparecer; una llevada a M8 no.
+        """
+        from gestion_evaluacion.serializers import RegistroMadurezCrearSerializer
+
+        for nivel, aparece in (("M8", False), ("M9", True)):
+            with self.subTest(nivel=nivel):
+                RegistroMadurezCrearSerializer(context={
+                    "proyecto": self.proyecto_m9,
+                    "evaluador": self.usuario_coordinador,
+                }).create({"nivel": nivel, "criterio_cumplido": "Validado en entorno real"})
+                self.iniciativa_m9.refresh_from_db()
+                self.assertEqual(self.iniciativa_m9.etapa_actual, f"Nivel {nivel}")
+
+                self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_coordinador}")
+                res = self.client.get("/api/emprendimientos/madurez-maxima/")
+                ids = [item["id_iniciativa"] for item in res.data]
+                self.assertEqual(self.iniciativa_m9.id_iniciativa in ids, aparece)
+
+    def test_acepta_todas_las_variantes_del_nivel_maximo(self):
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_coordinador}")
+        for etapa in ("M9", "m9", "Nivel M9", "NIVEL M9", "TRL 9", "TRL9", "M-9", "Nivel 9"):
+            with self.subTest(etapa=etapa):
+                Iniciativa.objects.filter(pk=self.iniciativa_m0.pk).update(etapa_actual=etapa)
+                res = self.client.get("/api/emprendimientos/madurez-maxima/")
+                self.assertIn(self.iniciativa_m0.pk, [item["id_iniciativa"] for item in res.data])
+
+    def test_filtro_convocatoria(self):
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_coordinador}")
+        url = "/api/emprendimientos/madurez-maxima/"
+        id_convocatoria = self.convocatoria.id_convocatoria
+
+        self.assertEqual(len(self.client.get(f"{url}?convocatoria={id_convocatoria}").data), 2)
+        self.assertEqual(self.client.get(f"{url}?convocatoria={id_convocatoria + 999}").data, [])
+        self.assertEqual(len(self.client.get(f"{url}?convocatoria=").data), 2)
+        for valor in ("abc", "-1", "1.5", "²"):
+            with self.subTest(valor=valor):
+                res = self.client.get(url, {"convocatoria": valor})
+                self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
