@@ -1392,3 +1392,376 @@ class LineaTiempoEvolutivaTests(APITestCase):
         self.assertEqual(evento_madurez["estado"], "Nivel M2")
         self.assertEqual(evento_madurez["responsable"], self.usuario_coordinador.nombre)
         self.assertIn("Concepto validado", evento_madurez["observaciones"])
+
+
+class EmprendimientosMadurezMaximaTests(APITestCase):
+    """
+    Suite de pruebas para validar la HU-13 (Emprendimientos en Nivel Máximo de Madurez / Patentes):
+    1. Que el endpoint devuelve solo los emprendimientos en nivel máximo de madurez (M9 / TRL 9).
+    2. Que excluye correctamente los que están en niveles inferiores (M0-M8) o sin madurez registrada.
+    3. Que maneja correctamente lista vacía (200 OK con []).
+    4. Que valida el control de acceso: 401 a anónimos y 403 a roles no autorizados (estudiante, mentor).
+    5. Que permite el acceso exitoso a roles autorizados (coordinador, tutor, dirección, admin).
+    """
+
+    def setUp(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from gestion_acompaniamiento.models import Tutor
+        from gestion_convocatorias.models import Convocatoria, Iniciativa
+
+        # 1. Configurar Roles
+        self.rol_coordinador, _ = Rol.objects.get_or_create(
+            nombre_rol="coordinador", defaults={"descripcion": "Coordinador de Emprendimiento"}
+        )
+        self.rol_tutor, _ = Rol.objects.get_or_create(
+            nombre_rol="tutor", defaults={"descripcion": "Tutor Académico"}
+        )
+        self.rol_direccion, _ = Rol.objects.get_or_create(
+            nombre_rol="direccion_del_programa", defaults={"descripcion": "Dirección del Programa"}
+        )
+        self.rol_admin, _ = Rol.objects.get_or_create(
+            nombre_rol="admin", defaults={"descripcion": "Administrador"}
+        )
+        self.rol_estudiante, _ = Rol.objects.get_or_create(
+            nombre_rol="estudiante", defaults={"descripcion": "Estudiante"}
+        )
+        self.rol_mentor, _ = Rol.objects.get_or_create(
+            nombre_rol="mentor", defaults={"descripcion": "Mentor"}
+        )
+
+        # 2. Configurar Usuarios autorizados
+        self.usuario_coordinador = Usuario.objects.create(
+            nombre="Coordinador Carlos",
+            correo="carlos.coord@ufps.edu.co",
+            google_id="gid-coord-hu13",
+            estado="activo",
+        )
+        UsuarioRol.objects.create(usuario=self.usuario_coordinador, rol=self.rol_coordinador, estado="activo")
+        self.token_coordinador = generar_token(self.usuario_coordinador, "coordinador")
+
+        self.usuario_tutor = Usuario.objects.create(
+            nombre="Tutor Roberto",
+            correo="roberto.tutor@ufps.edu.co",
+            google_id="gid-tutor-hu13",
+            estado="activo",
+        )
+        UsuarioRol.objects.create(usuario=self.usuario_tutor, rol=self.rol_tutor, estado="activo")
+        self.tutor_perfil = Tutor.objects.create(
+            usuario=self.usuario_tutor,
+            area_conocimiento="Inteligencia Artificial",
+            estado="activo",
+        )
+        self.token_tutor = generar_token(self.usuario_tutor, "tutor")
+
+        self.usuario_direccion = Usuario.objects.create(
+            nombre="Directora Sandra",
+            correo="sandra.dir@ufps.edu.co",
+            google_id="gid-dir-hu13",
+            estado="activo",
+        )
+        UsuarioRol.objects.create(usuario=self.usuario_direccion, rol=self.rol_direccion, estado="activo")
+        self.token_direccion = generar_token(self.usuario_direccion, "direccion_del_programa")
+
+        self.usuario_admin = Usuario.objects.create(
+            nombre="Admin Root",
+            correo="admin.root@ufps.edu.co",
+            google_id="gid-admin-hu13",
+            estado="activo",
+        )
+        UsuarioRol.objects.create(usuario=self.usuario_admin, rol=self.rol_admin, estado="activo")
+        self.token_admin = generar_token(self.usuario_admin, "admin")
+
+        # 3. Configurar Usuarios no autorizados
+        self.usuario_estudiante = Usuario.objects.create(
+            nombre="Estudiante Juan",
+            correo="juan.est@ufps.edu.co",
+            google_id="gid-est-hu13",
+            estado="activo",
+        )
+        UsuarioRol.objects.create(usuario=self.usuario_estudiante, rol=self.rol_estudiante, estado="activo")
+        self.token_estudiante = generar_token(self.usuario_estudiante, "estudiante")
+
+        self.usuario_mentor = Usuario.objects.create(
+            nombre="Mentor Pedro",
+            correo="pedro.mentor@ufps.edu.co",
+            google_id="gid-mentor-hu13",
+            estado="activo",
+        )
+        UsuarioRol.objects.create(usuario=self.usuario_mentor, rol=self.rol_mentor, estado="activo")
+        self.token_mentor = generar_token(self.usuario_mentor, "mentor")
+
+        # 4. Configurar Convocatoria
+        now = timezone.now()
+        self.convocatoria = Convocatoria.objects.create(
+            nombre="Convocatoria Innovación Tecnológica 2026",
+            fecha_apertura=now - timedelta(days=20),
+            fecha_cierre=now + timedelta(days=40),
+            estado="abierta",
+        )
+
+        # 5. Emprendimientos en nivel MÁXIMO de madurez (M9 / TRL 9 - Elegibles para patente)
+        self.iniciativa_m9 = Iniciativa.objects.create(
+            convocatoria=self.convocatoria,
+            usuario=self.usuario_estudiante,
+            nombre="Dispositivo Médico Telemetría IoT",
+            descripcion="Sensor no invasivo con patente en trámite",
+            tipo="emprendimiento",
+            origen_academico="trabajo_grado",
+            sector_tecnologico="Salud y Dispositivos Médicos",
+            etapa_actual="M9",
+            estado="aprobada",
+        )
+        self.proyecto_m9 = getattr(self.iniciativa_m9, 'proyecto', None)
+        if self.proyecto_m9 is None:
+            self.proyecto_m9 = Proyecto.objects.create(
+                iniciativa=self.iniciativa_m9,
+                nombre_proyecto="Proyecto Telemetría IoT",
+                coordinador=self.usuario_coordinador,
+                tutor=self.tutor_perfil,
+                estado=Proyecto.Estado.ACTIVO,
+            )
+        else:
+            self.proyecto_m9.nombre_proyecto = "Proyecto Telemetría IoT"
+            self.proyecto_m9.coordinador = self.usuario_coordinador
+            self.proyecto_m9.tutor = self.tutor_perfil
+            self.proyecto_m9.save()
+        self.estudiante_lider = Estudiante.objects.create(
+            usuario=self.usuario_estudiante,
+            codigo="1152001",
+            semestre=10,
+        )
+        self.equipo_m9 = EquipoEmprendedor.objects.create(
+            estudiante_lider=self.estudiante_lider,
+            nombre_equipo="Equipo BioTech UFPS",
+            iniciativa=self.iniciativa_m9,
+        )
+
+        self.iniciativa_trl9 = Iniciativa.objects.create(
+            convocatoria=self.convocatoria,
+            usuario=self.usuario_estudiante,
+            nombre="Algoritmo de Criptografía Post-Cuántica",
+            descripcion="Librería de seguridad lista para licenciamiento comercial",
+            tipo="innovacion",
+            origen_academico="semillero",
+            sector_tecnologico="Ciberseguridad",
+            etapa_actual="TRL 9",
+            estado="aprobada",
+        )
+
+        # 6. Emprendimientos en niveles INFERIORES de madurez (M0 a M8 - No elegibles)
+        self.iniciativa_m0 = Iniciativa.objects.create(
+            convocatoria=self.convocatoria,
+            usuario=self.usuario_estudiante,
+            nombre="Idea Inicial AgroTech",
+            descripcion="Planteamiento conceptual de sensor de suelo",
+            tipo="emprendimiento",
+            origen_academico="asignatura",
+            etapa_actual="M0",
+            estado="pendiente",
+        )
+        self.iniciativa_m3 = Iniciativa.objects.create(
+            convocatoria=self.convocatoria,
+            usuario=self.usuario_estudiante,
+            nombre="Prototipo en Laboratorio CleanWater",
+            descripcion="Filtro nanotecnológico a escala de laboratorio",
+            tipo="innovacion",
+            origen_academico="semillero",
+            etapa_actual="M3",
+            estado="en_revision",
+        )
+        self.iniciativa_m6 = Iniciativa.objects.create(
+            convocatoria=self.convocatoria,
+            usuario=self.usuario_estudiante,
+            nombre="Piloto Dron Agrícola",
+            descripcion="Prueba demostrativa en entorno relevante",
+            tipo="emprendimiento",
+            origen_academico="proyecto_integrador",
+            etapa_actual="M6",
+            estado="aprobada",
+        )
+
+        # 7. Emprendimientos SIN madurez registrada (None o vacío - No elegibles)
+        self.iniciativa_sin_madurez = Iniciativa.objects.create(
+            convocatoria=self.convocatoria,
+            usuario=self.usuario_estudiante,
+            nombre="Proyecto Sin Madurez Definida",
+            descripcion="Iniciativa sin campo de etapa",
+            tipo="emprendimiento",
+            origen_academico="asignatura",
+            etapa_actual=None,
+            estado="pendiente",
+        )
+        self.iniciativa_madurez_vacia = Iniciativa.objects.create(
+            convocatoria=self.convocatoria,
+            usuario=self.usuario_estudiante,
+            nombre="Proyecto Con Madurez En Blanco",
+            descripcion="Iniciativa con string vacío en etapa",
+            tipo="innovacion",
+            origen_academico="asignatura",
+            etapa_actual="",
+            estado="pendiente",
+        )
+
+    def test_retorna_solo_emprendimientos_nivel_maximo(self):
+        """
+        HU-13: Valida que el endpoint retorne ÚNICAMENTE los emprendimientos que han
+        alcanzado el nivel máximo de madurez (M9 / TRL 9) y su estructura enriquecida.
+        """
+        url = "/api/emprendimientos/madurez-maxima/"
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_coordinador}")
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.data
+
+        # Deben retornar exactamente 2 emprendimientos (M9 y TRL 9)
+        self.assertEqual(len(data), 2)
+
+        nombres_retornados = [item["nombre"] for item in data]
+        self.assertIn("Dispositivo Médico Telemetría IoT", nombres_retornados)
+        self.assertIn("Algoritmo de Criptografía Post-Cuántica", nombres_retornados)
+
+        # Validar campos de contrato de datos de cada emprendimiento
+        for item in data:
+            self.assertIn("id_iniciativa", item)
+            self.assertIn("nombre", item)
+            self.assertIn("etapa_actual", item)
+            self.assertIn("nivel_madurez", item)
+            self.assertIn(item["etapa_actual"].upper(), ["M9", "TRL 9"])
+            self.assertTrue(item["elegible_patente"])
+            self.assertIn("radicado", item)
+            self.assertTrue(item["radicado"].startswith("UFPS-POST-"))
+            self.assertIn("autor", item)
+            self.assertIsNotNone(item["autor"])
+            self.assertIn("convocatoria", item)
+
+        # Validar relación de proyecto y equipo precargada sin N+1
+        item_con_proyecto = next(i for i in data if i["id_iniciativa"] == self.iniciativa_m9.id_iniciativa)
+        self.assertIsNotNone(item_con_proyecto["proyecto"])
+        self.assertEqual(item_con_proyecto["proyecto"]["nombre_proyecto"], "Proyecto Telemetría IoT")
+        self.assertEqual(item_con_proyecto["proyecto"]["coordinador"], "Coordinador Carlos")
+        self.assertEqual(item_con_proyecto["proyecto"]["tutor"], "Tutor Roberto")
+        self.assertIsNotNone(item_con_proyecto["equipo"])
+        self.assertEqual(item_con_proyecto["equipo"]["nombre_equipo"], "Equipo BioTech UFPS")
+
+    def test_excluye_niveles_inferiores_y_sin_madurez(self):
+        """
+        HU-13: Valida que los emprendimientos en niveles inferiores (M0, M3, M6)
+        o sin madurez registrada (None, vacío) sean rigurosamente excluidos.
+        """
+        url = "/api/emprendimientos/madurez-maxima/"
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_coordinador}")
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        nombres_retornados = [item["nombre"] for item in response.data]
+
+        # Verificar exclusión estricta de niveles inferiores
+        self.assertNotIn("Idea Inicial AgroTech", nombres_retornados)
+        self.assertNotIn("Prototipo en Laboratorio CleanWater", nombres_retornados)
+        self.assertNotIn("Piloto Dron Agrícola", nombres_retornados)
+
+        # Verificar exclusión de registros sin madurez
+        self.assertNotIn("Proyecto Sin Madurez Definida", nombres_retornados)
+        self.assertNotIn("Proyecto Con Madurez En Blanco", nombres_retornados)
+
+    def test_maneja_lista_vacia_200_ok(self):
+        """
+        HU-13: Valida que cuando no existan emprendimientos en nivel máximo de madurez,
+        el endpoint responda con código 200 OK y una lista vacía [].
+        """
+        # Actualizar las iniciativas M9 para que no haya ninguna en nivel máximo
+        self.iniciativa_m9.etapa_actual = "M8"
+        self.iniciativa_m9.save(update_fields=["etapa_actual"])
+
+        self.iniciativa_trl9.etapa_actual = "TRL 7"
+        self.iniciativa_trl9.save(update_fields=["etapa_actual"])
+
+        url = "/api/emprendimientos/madurez-maxima/"
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_coordinador}")
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data, [])
+
+    def test_control_acceso_roles_no_autorizados_403(self):
+        """
+        HU-13: Valida que roles no autorizados (Estudiante, Mentor) sean rechazados con 403 Forbidden.
+        """
+        url = "/api/emprendimientos/madurez-maxima/"
+
+        # 1. Rechazo a rol Estudiante
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_estudiante}")
+        res_est = self.client.get(url)
+        self.assertEqual(res_est.status_code, status.HTTP_403_FORBIDDEN)
+
+        # 2. Rechazo a rol Mentor
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_mentor}")
+        res_mentor = self.client.get(url)
+        self.assertEqual(res_mentor.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_control_acceso_anonimo_401(self):
+        """
+        HU-13: Valida que solicitudes sin cabecera de autenticación JWT sean rechazadas con 401 Unauthorized.
+        """
+        url = "/api/emprendimientos/madurez-maxima/"
+        self.client.credentials()  # Sin token
+
+        response = self.client.get(url)
+        self.assertIn(response.status_code, [status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN])
+
+    def test_roles_autorizados_200_ok(self):
+        """
+        HU-13: Valida que los roles autorizados (Tutor, Dirección del Programa, Administrador, Coordinador)
+        puedan consultar exitosamente el listado con código 200 OK.
+        """
+        url = "/api/emprendimientos/madurez-maxima/"
+
+        # 1. Acceso de Tutor
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_tutor}")
+        res_tutor = self.client.get(url)
+        self.assertEqual(res_tutor.status_code, status.HTTP_200_OK)
+
+        # 2. Acceso de Dirección del Programa
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_direccion}")
+        res_dir = self.client.get(url)
+        self.assertEqual(res_dir.status_code, status.HTTP_200_OK)
+
+        # 3. Acceso de Administrador
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_admin}")
+        res_admin = self.client.get(url)
+        self.assertEqual(res_admin.status_code, status.HTTP_200_OK)
+
+    def test_filtrado_por_query_params(self):
+        """
+        HU-13: Valida el filtrado opcional mediante query params (q/search, tipo).
+        """
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_coordinador}")
+
+        # Filtro textual por búsqueda (q)
+        res_search = self.client.get("/api/emprendimientos/madurez-maxima/?q=Criptografía")
+        self.assertEqual(res_search.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_search.data), 1)
+        self.assertEqual(res_search.data[0]["nombre"], "Algoritmo de Criptografía Post-Cuántica")
+
+        # Filtro por tipo
+        res_tipo = self.client.get("/api/emprendimientos/madurez-maxima/?tipo=emprendimiento")
+        self.assertEqual(res_tipo.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_tipo.data), 1)
+        self.assertEqual(res_tipo.data[0]["nombre"], "Dispositivo Médico Telemetría IoT")
+
+    def test_rutas_alias_proyectos_e_iniciativas(self):
+        """
+        HU-13: Valida que los endpoints alias (/api/proyectos/madurez-maxima/ e /api/iniciativas/madurez-maxima/)
+        respondan idénticamente con 200 OK y la misma lista.
+        """
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_coordinador}")
+
+        res_proy = self.client.get("/api/proyectos/madurez-maxima/")
+        self.assertEqual(res_proy.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_proy.data), 2)
+
+        res_inic = self.client.get("/api/iniciativas/madurez-maxima/")
+        self.assertEqual(res_inic.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_inic.data), 2)

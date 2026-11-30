@@ -17,6 +17,7 @@ from .views import (
     AsignarTutorView,
     LineaTiempoProyectoView,
     LineaTiempoIniciativaView,
+    EmprendimientosMadurezMaximaView,
 )
 
 urlpatterns = [
@@ -40,6 +41,10 @@ urlpatterns = [
     # HU-08: Línea de Tiempo Evolutiva (GENNOVA-77 / GENNOVA-78)
     path('proyectos/<int:id_proyecto>/linea-tiempo/', LineaTiempoProyectoView.as_view(), name='proyecto_linea_tiempo'),
     path('iniciativas/<int:id_iniciativa>/linea-tiempo/', LineaTiempoIniciativaView.as_view(), name='iniciativa_linea_tiempo'),
+    # HU-13: Consulta de Emprendimientos en Nivel Máximo de Madurez (M9 / TRL 9 - Patentes)
+    path('emprendimientos/madurez-maxima/', EmprendimientosMadurezMaximaView.as_view(), name='emprendimientos_madurez_maxima'),
+    path('proyectos/madurez-maxima/', EmprendimientosMadurezMaximaView.as_view(), name='proyectos_madurez_maxima'),
+    path('iniciativas/madurez-maxima/', EmprendimientosMadurezMaximaView.as_view(), name='iniciativas_madurez_maxima'),
 ]
 
 # HU-20: Planes de trabajo (uno por hito) y sus actividades

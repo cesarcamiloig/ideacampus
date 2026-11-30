@@ -479,3 +479,74 @@ def obtener_linea_tiempo_proyecto(id_proyecto=None, id_iniciativa=None, orden_as
     )
 
     return eventos
+
+
+# ==============================================================================
+# HU-13: Consulta y Filtrado de Emprendimientos en Nivel Máximo de Madurez (M9)
+# ==============================================================================
+
+NIVELES_MADUREZ_MAXIMA = ("M9", "TRL 9", "TRL9", "M-9", "NIVEL 9")
+
+
+def consultar_emprendimientos_madurez_maxima(filtros=None):
+    """
+    HU-13: Consulta y retorna únicamente los emprendimientos/iniciativas que han
+    alcanzado el nivel máximo de madurez tecnológica (M9 / TRL 9), haciéndolos
+    elegibles para protección de propiedad intelectual y procesos de patentes.
+
+    Aplica optimización profunda con select_related y prefetch_related para eliminar
+    cualquier consulta N+1 al serializar el autor, convocatoria, proyecto y equipo.
+    """
+    from django.db.models import Q
+    from gestion_convocatorias.models import Iniciativa
+
+    # Filtro insensible a mayúsculas/minúsculas para el nivel máximo de madurez
+    filtro_madurez = (
+        Q(etapa_actual__iexact="M9") |
+        Q(etapa_actual__iexact="TRL 9") |
+        Q(etapa_actual__iexact="TRL9") |
+        Q(etapa_actual__iexact="M-9") |
+        Q(etapa_actual__iexact="Nivel 9")
+    )
+
+    qs = (
+        Iniciativa.objects.filter(filtro_madurez)
+        .select_related(
+            "usuario",
+            "convocatoria",
+            "convocatoria__periodo",
+            "proyecto",
+            "proyecto__coordinador",
+            "proyecto__tutor",
+            "proyecto__tutor__usuario",
+            "equipo",
+            "equipo__estudiante_lider",
+            "equipo__estudiante_lider__usuario",
+        )
+        .prefetch_related(
+            "documentos",
+            "proyecto__asignaciones_mentor__mentor__usuario",
+        )
+        .order_by("-fecha_actualizacion", "-fecha_postulacion")
+    )
+
+    if filtros:
+        tipo = filtros.get("tipo")
+        if tipo:
+            qs = qs.filter(tipo__iexact=tipo.strip())
+
+        convocatoria_id = filtros.get("convocatoria")
+        if convocatoria_id:
+            qs = qs.filter(convocatoria_id=convocatoria_id)
+
+        search = filtros.get("q") or filtros.get("search")
+        if search:
+            search = search.strip()
+            qs = qs.filter(
+                Q(nombre__icontains=search) |
+                Q(descripcion__icontains=search) |
+                Q(usuario__nombre__icontains=search) |
+                Q(sector_tecnologico__icontains=search)
+            )
+
+    return qs
