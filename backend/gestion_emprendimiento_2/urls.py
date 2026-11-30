@@ -21,6 +21,7 @@ from .views import (
     ActividadPlanTrabajoDetailView,
     EntregableActividadListCreateView,
     EntregableActividadDetailView,
+    EmprendimientosMadurezMaximaView,
 )
 
 urlpatterns = [
@@ -52,4 +53,8 @@ urlpatterns = [
     path('actividades/<int:id_actividad>/', ActividadPlanTrabajoDetailView.as_view(), name='plan_trabajo_actividad_detalle'),
     path('actividades/<int:id_actividad>/entregables/', EntregableActividadListCreateView.as_view(), name='actividad_entregables'),
     path('entregables/<int:id_entregable>/', EntregableActividadDetailView.as_view(), name='entregable_detalle'),
+    # HU-13: Consulta de Emprendimientos en Nivel Máximo de Madurez (M9 / TRL 9 - Patentes)
+    path('emprendimientos/madurez-maxima/', EmprendimientosMadurezMaximaView.as_view(), name='emprendimientos_madurez_maxima'),
+    path('proyectos/madurez-maxima/', EmprendimientosMadurezMaximaView.as_view(), name='proyectos_madurez_maxima'),
+    path('iniciativas/madurez-maxima/', EmprendimientosMadurezMaximaView.as_view(), name='iniciativas_madurez_maxima'),
 ]

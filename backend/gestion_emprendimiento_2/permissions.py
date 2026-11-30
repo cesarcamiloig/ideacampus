@@ -27,3 +27,22 @@ class SoloCoordinadorParaMutaciones(TieneRolPermitido):
             return True
 
         return super().has_permission(request, view)
+
+
+class EsGestorOAcademico(TieneRolPermitido):
+    """
+    HU-13: Permiso de acceso para consultar emprendimientos en nivel máximo de madurez
+    elegibles para propiedad intelectual y patentes.
+    Permitido a roles de gestión y supervisión: Dirección del Programa, Coordinador, Administrador y Tutores.
+    """
+    roles_permitidos = (
+        "admin",
+        "Admin",
+        "coordinador",
+        "Coordinador",
+        "direccion_del_programa",
+        "direccion",
+        "Direccion",
+        "tutor",
+        "Tutor",
+    )
