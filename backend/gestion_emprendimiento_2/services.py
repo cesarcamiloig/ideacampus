@@ -16,7 +16,7 @@ def proyectos_del_estudiante(usuario):
     Proyectos en los que participa el estudiante: es titular de su iniciativa
     aprobada o está incluido en su equipo.
     """
-    return Proyecto.objects.filter(
+    return Proyecto.objects.exclude(estado=Proyecto.Estado.CANCELADO).filter(
         Q(iniciativa__usuario=usuario, iniciativa__estado__in=ESTADOS_APROBADOS)
         | Q(iniciativa__equipo__miembros__usuario=usuario)
     ).distinct()
@@ -24,7 +24,7 @@ def proyectos_del_estudiante(usuario):
 
 def proyectos_del_tutor(usuario):
     """Proyectos en los que el usuario es el tutor asignado (los retroalimenta)."""
-    return Proyecto.objects.filter(tutor__usuario=usuario)
+    return Proyecto.objects.exclude(estado=Proyecto.Estado.CANCELADO).filter(tutor__usuario=usuario)
 
 
 def equipo_del_proyecto(proyecto):
@@ -35,7 +35,9 @@ def equipo_del_proyecto(proyecto):
 
 
 def es_lider_del_proyecto(usuario, proyecto):
-    """El líder del equipo emprendedor del proyecto."""
+    """El líder del equipo emprendedor del proyecto (un proyecto cancelado no se gestiona)."""
+    if proyecto.estado == Proyecto.Estado.CANCELADO:
+        return False
     equipo = equipo_del_proyecto(proyecto)
     return bool(equipo) and equipo.estudiante_lider.usuario_id == usuario.pk
 
@@ -104,12 +106,27 @@ def crear_proyecto_desde_iniciativa(iniciativa, coordinador=None):
     return proyecto
 
 
-def eliminar_proyecto_de_iniciativa(iniciativa):
+def cancelar_proyecto_de_iniciativa(iniciativa):
     """
-    Elimina el Proyecto de una iniciativa rechazada (y sus asignaciones de mentores).
-    Si vuelve a aprobarse, el proyecto se crea de nuevo.
+    Cancela el Proyecto de una iniciativa rechazada. No se elimina para conservar su
+    trayectoria (HU-22). Un proyecto ya finalizado no cambia.
     """
-    Proyecto.objects.filter(iniciativa=iniciativa).delete()
+    proyecto = Proyecto.objects.filter(iniciativa=iniciativa).first()
+    if proyecto and proyecto.estado not in (Proyecto.Estado.CANCELADO, Proyecto.Estado.FINALIZADO):
+        proyecto.estado = Proyecto.Estado.CANCELADO
+        proyecto.save(update_fields=['estado'])
+
+
+def reactivar_proyecto_de_iniciativa(iniciativa):
+    """Reactiva el Proyecto cancelado de una iniciativa que vuelve a aprobarse."""
+    from .trazabilidad import vincular_al_periodo_actual
+
+    proyecto = Proyecto.objects.filter(iniciativa=iniciativa, estado=Proyecto.Estado.CANCELADO).first()
+    if proyecto:
+        # Si su periodo ya se había cerrado, retoma la trayectoria en el actual
+        vincular_al_periodo_actual(proyecto)
+        proyecto.estado = Proyecto.Estado.ACTIVO
+        proyecto.save(update_fields=['estado'])
 
 
 def obtener_mentores_disponibles(id_proyecto=None):
@@ -146,7 +163,7 @@ def asignar_mentor_a_proyecto(id_proyecto: int, id_mentor: int, fecha_asignacion
     Retorna una tupla (instancia_proyecto_mentor, fue_creado_nuevo: bool).
     """
     try:
-        proyecto = Proyecto.objects.get(pk=id_proyecto)
+        proyecto = Proyecto.objects.exclude(estado=Proyecto.Estado.CANCELADO).get(pk=id_proyecto)
     except Proyecto.DoesNotExist:
         raise ValidationError({"error": f"No se encontró un proyecto con el ID {id_proyecto}."})
 

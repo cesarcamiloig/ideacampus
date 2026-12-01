@@ -320,7 +320,8 @@ class RegistroAvanceViewSet(mixins.CreateModelMixin,
         Si señala errores queda con observaciones (y se avisa al equipo); si no, queda aprobado.
         Solo el tutor asignado al proyecto del registro puede usar este endpoint.
         """
-        registro = RegistroAvance.objects.select_related("proyecto").filter(pk=pk).first()
+        registro = (RegistroAvance.objects.select_related("proyecto")
+                    .exclude(proyecto__estado=Proyecto.Estado.CANCELADO).filter(pk=pk).first())
         if not registro:
             return Response({"error": "Registro de avance no encontrado."}, status=status.HTTP_404_NOT_FOUND)
 

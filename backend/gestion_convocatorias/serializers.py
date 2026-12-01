@@ -191,7 +191,7 @@ class IniciativaSerializer(serializers.ModelSerializer):
         Banco muestre qué roles le faltan sin pedir cada proyecto por separado.
         """
         proyecto = getattr(obj, 'proyecto', None)
-        if proyecto is None:
+        if proyecto is None or proyecto.estado == 'cancelado':
             return None
         # asignaciones_mentor viene precargado desde la vista; se filtra en memoria
         mentores_activos = sum(1 for a in proyecto.asignaciones_mentor.all() if a.activo)

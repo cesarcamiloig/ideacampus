@@ -280,3 +280,102 @@ class Actividad(models.Model):
 
     def __str__(self):
         return f"{self.nombre} - Plan #{self.plan_trabajo_id}"
+
+
+# ---------------------------------------------------------------------------
+# HU-22 — Trazabilidad de la iniciativa a través de los periodos académicos
+# ---------------------------------------------------------------------------
+
+class ProyectoPeriodo(models.Model):
+
+
+    class Resultado(models.TextChoices):
+        EN_CURSO = "en_curso", "En curso"
+        TRASLADADO = "trasladado", "Trasladado al siguiente periodo"
+        APROBADO = "aprobado", "Aprobado"
+        FINALIZADO = "finalizado", "Finalizado"
+        CANCELADO = "cancelado", "Cancelado"
+
+    proyecto = models.ForeignKey(
+        Proyecto, on_delete=models.PROTECT, related_name="periodos", db_column="id_proyecto"
+    )
+    periodo = models.ForeignKey(
+        "gestion_administrativa.PeriodoAcademico",
+        on_delete=models.PROTECT,
+        related_name="proyectos",
+        db_column="id_periodo",
+    )
+    resultado = models.CharField(
+        max_length=20, choices=Resultado.choices, default=Resultado.EN_CURSO
+    )
+    fecha_vinculacion = models.DateTimeField(auto_now_add=True)
+    fecha_cierre = models.DateTimeField(null=True, blank=True)
+    # Vacía en los periodos anteriores a HU-22: no se puede reconstruir cómo estaba el proyecto
+    foto = models.JSONField(null=True, blank=True)
+
+    class Meta:
+        db_table = "proyecto_periodo"
+        ordering = ["periodo__fecha_inicio", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["proyecto", "periodo"], name="uq_proyecto_periodo"
+            )
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk and ProyectoPeriodo.objects.filter(pk=self.pk, fecha_cierre__isnull=False).exists():
+            raise ValidationError("Un periodo cerrado es evidencia histórica y no se puede modificar.")
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"Proyecto #{self.proyecto_id} - {self.periodo_id} ({self.resultado})"
+
+
+class CambioIniciativa(models.Model):
+    """Cambio significativo de una iniciativa o de su proyecto: qué cambió, quién, cuándo y en qué periodo."""
+
+    class Categoria(models.TextChoices):
+        INICIATIVA = "iniciativa", "Iniciativa"
+        PROYECTO = "proyecto", "Proyecto"
+        EQUIPO = "equipo", "Equipo"
+        MENTORIA = "mentoria", "Mentoría"
+        EVALUACION = "evaluacion", "Evaluación"
+        MADUREZ = "madurez", "Madurez"
+
+    # Una iniciativa con proyecto no se puede borrar (Proyecto la protege), así que su historia tampoco
+    iniciativa = models.ForeignKey(
+        "gestion_convocatorias.Iniciativa",
+        on_delete=models.CASCADE,
+        related_name="cambios",
+        db_column="id_iniciativa",
+    )
+    periodo = models.ForeignKey(
+        "gestion_administrativa.PeriodoAcademico",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="cambios_iniciativas",
+        db_column="id_periodo",
+    )
+    categoria = models.CharField(max_length=20, choices=Categoria.choices)
+    campo = models.CharField(max_length=200)
+    valor_anterior = models.TextField(null=True, blank=True)
+    valor_nuevo = models.TextField(null=True, blank=True)
+    autor = models.ForeignKey(
+        Usuario,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="cambios_registrados",
+        db_column="id_autor",
+    )
+    # Se conserva aunque el usuario se elimine, o si el cambio se hizo desde el admin de Django
+    autor_nombre = models.CharField(max_length=200, blank=True)
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "cambio_iniciativa"
+        ordering = ["fecha", "id"]
+
+    def __str__(self):
+        return f"{self.campo}: {self.valor_anterior} -> {self.valor_nuevo}"

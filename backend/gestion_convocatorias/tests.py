@@ -409,17 +409,21 @@ class GestionConvocatoriasTests(APITestCase):
         )
         self.assertEqual(Proyecto.objects.filter(iniciativa=iniciativa).count(), 1)
 
-        # Al rechazarla se elimina el proyecto
+        # Al rechazarla el proyecto se cancela (HU-22: no se elimina su historia)
         res = self.client.patch(url, {"estado": "rechazada"}, format="json")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertFalse(Proyecto.objects.filter(iniciativa=iniciativa).exists())
+        self.assertIsNone(res.data["proyecto"])
+        id_proyecto = proyecto.pk
+        proyecto.refresh_from_db()
+        self.assertEqual(proyecto.estado, "cancelado")
 
-        # Si se aprueba de nuevo, el proyecto se vuelve a crear
+        # Si se aprueba de nuevo, se reactiva el mismo proyecto
         res = self.client.patch(
             url, {"estado": "aprobada", "id_coordinador": self.coordinador.id_usuario}, format="json"
         )
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         proyecto = Proyecto.objects.get(iniciativa=iniciativa)
+        self.assertEqual((proyecto.pk, proyecto.estado), (id_proyecto, "activo"))
         self.assertEqual(proyecto.coordinador, self.coordinador)
 
         # Verificar notificación de felicitación al estudiante
@@ -456,10 +460,10 @@ class GestionConvocatoriasTests(APITestCase):
         self.assertEqual(proyecto.nombre_proyecto, "App de Reciclaje")
         self.assertEqual(proyecto.descripcion, "Gestión de residuos en el campus")
 
-        # Rechazarla fuera de la API también elimina el proyecto
+        # Rechazarla fuera de la API también cancela el proyecto
         iniciativa.estado = "rechazada"
         iniciativa.save()
-        self.assertFalse(Proyecto.objects.filter(iniciativa=iniciativa).exists())
+        self.assertEqual(Proyecto.objects.get(iniciativa=iniciativa).estado, "cancelado")
 
     def test_estudiante_no_puede_autoaprobar_iniciativa(self):
         """Un estudiante NO tiene permiso para aprobar su propia iniciativa."""

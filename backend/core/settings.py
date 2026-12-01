@@ -97,6 +97,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'allauth.account.middleware.AccountMiddleware',
+    'gestion_emprendimiento_2.middleware.PeticionActualMiddleware',
 ]
 
 ROOT_URLCONF = 'core.urls'
