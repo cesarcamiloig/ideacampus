@@ -54,6 +54,7 @@ import {
   fraseCambio,
   indicadoresTrayectoria,
   infoResultado,
+  periodoCorto,
   rangoPeriodo,
   resumenNotas,
   resumenTrayectoria,
@@ -100,9 +101,9 @@ function armarPasos(datos) {
     pasos.push({
       clave: `periodo-${periodo.id_periodo}`,
       tipo: "periodo",
-      corto: periodo.id_periodo,
+      corto: periodoCorto(periodo),
       subtitulo: periodo.es_actual ? "Hoy" : infoResultado(periodo.resultado).texto,
-      titulo: periodo.nombre || `Periodo ${periodo.id_periodo}`,
+      titulo: periodo.nombre || `Periodo ${periodoCorto(periodo)}`,
       cambios: periodo.cambios || [],
       periodo,
     });
@@ -370,9 +371,9 @@ function EstadoDelPaso({ paso, vigente }) {
   if (!periodo) return null;
   if (periodo.evidencia) {
     return (
-      <section className="space-y-3" aria-label={`Cómo terminó en ${periodo.id_periodo}`}>
+      <section className="space-y-3" aria-label={`Cómo terminó en ${periodoCorto(periodo)}`}>
         <div>
-          <h3 className="text-base font-semibold text-slate-900">Cómo terminó en {periodo.id_periodo}</h3>
+          <h3 className="text-base font-semibold text-slate-900">Cómo terminó en {periodoCorto(periodo)}</h3>
           <p className="text-xs text-slate-500">
             Así quedó al cerrar el periodo{periodo.fecha_cierre ? ` (${formatFecha(periodo.fecha_cierre)})` : ""}. Los datos de hoy
             pueden ser distintos.
@@ -456,7 +457,9 @@ function Indicadores({ datos }) {
   const madurez =
     ind.avanceMadurez === null
       ? { valor: "Sin nivel", detalle: undefined }
-      : {
+      : ind.avanceMadurez === 0
+        ? { valor: "Sin cambios", detalle: `Sigue en ${ind.madurezActual}` }
+        : {
           valor: `${ind.avanceMadurez > 0 ? "+" : ""}${ind.avanceMadurez} ${Math.abs(ind.avanceMadurez) === 1 ? "nivel" : "niveles"}`,
           detalle: `De ${ind.madurezInicial} a ${ind.madurezActual}`,
         };
@@ -574,7 +577,7 @@ export default function TrayectoriaPeriodosPanel({
     const consulta = ++ultimaConsulta.current;
     setEstado({ fase: "cargando" });
     try {
-      const respuesta = await getTrayectoria({ idIniciativa, idProyecto, nombre });
+      const respuesta = await getTrayectoria({ idIniciativa, idProyecto });
       if (consulta !== ultimaConsulta.current) return;
       setDatos(respuesta);
       setEstado({ fase: "listo" });
@@ -585,7 +588,7 @@ export default function TrayectoriaPeriodosPanel({
       else if (err.status === 404) setEstado({ fase: "noEncontrado", mensaje: err.message });
       else setEstado({ fase: "error", mensaje: err.message });
     }
-  }, [idIniciativa, idProyecto, nombre, manejarErrorSesion]);
+  }, [idIniciativa, idProyecto, manejarErrorSesion]);
 
   useEffect(() => {
     cargar();

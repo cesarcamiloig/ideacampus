@@ -23,6 +23,12 @@ export function textoLegible(valor) {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
+// Etiqueta corta del periodo para textos y la línea de semestres: "PER-2026-2" → "2026-2".
+// El id completo sigue usándose como clave; el nombre largo ("Ciclo 2026-II") va en los títulos.
+export function periodoCorto(periodo) {
+  return String(periodo?.id_periodo ?? "").replace(/^PER-/i, "") || periodo?.nombre || "Periodo";
+}
+
 // ---------------------------------------------------------------------------
 // Fechas
 // ---------------------------------------------------------------------------
@@ -132,13 +138,13 @@ export function resumenTrayectoria(periodos) {
   const ultimo = periodos[periodos.length - 1];
 
   const partes = [];
-  partes.push(comoProyecto === primero ? `Empezó como proyecto en ${primero.id_periodo}` : `Se postuló en ${primero.id_periodo}`);
-  if (comoProyecto && comoProyecto !== primero) partes.push(`se convirtió en proyecto en ${comoProyecto.id_periodo}`);
+  partes.push(comoProyecto === primero ? `Empezó como proyecto en ${periodoCorto(primero)}` : `Se postuló en ${periodoCorto(primero)}`);
+  if (comoProyecto && comoProyecto !== primero) partes.push(`se convirtió en proyecto en ${periodoCorto(comoProyecto)}`);
 
   let cierre;
   if (!comoProyecto) cierre = "aún no se ha convertido en proyecto";
-  else if (actual) cierre = `hoy sigue en curso en ${actual.id_periodo}`;
-  else cierre = `su último periodo fue ${ultimo.id_periodo} (${infoResultado(ultimo.resultado).texto.toLowerCase()})`;
+  else if (actual) cierre = `hoy sigue en curso en ${periodoCorto(actual)}`;
+  else cierre = `su último periodo fue ${periodoCorto(ultimo)} (${infoResultado(ultimo.resultado).texto.toLowerCase()})`;
 
   const inicio = partes.join(", ");
   const total = `${periodos.length} ${periodos.length === 1 ? "periodo académico" : "periodos académicos"}`;
@@ -304,7 +310,7 @@ export function indicadoresTrayectoria(datos) {
 
   return {
     periodos: periodos.length,
-    desde: periodos[0]?.id_periodo || null,
+    desde: periodos[0] ? periodoCorto(periodos[0]) : null,
     cambios: cambios.length,
     tutores: tutores.size,
     madurezInicial: madurezInicial ? String(madurezInicial).toUpperCase() : null,
@@ -322,7 +328,7 @@ export function versionesDisponibles(datos) {
     .filter((p) => p.evidencia)
     .map((p) => ({
       clave: `cierre-${p.id_periodo}`,
-      etiqueta: `Cierre de ${p.id_periodo}`,
+      etiqueta: `Cierre de ${periodoCorto(p)}`,
       detalle: formatFecha(p.fecha_cierre),
       datos: p.evidencia,
     }));

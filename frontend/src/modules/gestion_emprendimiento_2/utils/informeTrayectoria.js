@@ -7,6 +7,7 @@ import {
   formatFechaHora,
   indicadoresTrayectoria,
   infoResultado,
+  periodoCorto,
   rangoPeriodo,
   resumenTrayectoria,
   textoFrase,
@@ -51,14 +52,14 @@ function seccionPeriodo(periodo, indice) {
 
   let estado = "";
   if (periodo.es_actual) estado = `<p class="nota">Periodo en curso: su estado es el vigente (ver "Estado actual").</p>`;
-  else if (periodo.evidencia) estado = `<h4>Cómo terminó en ${esc(periodo.id_periodo)}</h4>${tablaDatos(periodo.evidencia)}`;
+  else if (periodo.evidencia) estado = `<h4>Cómo terminó en ${esc(periodoCorto(periodo))}</h4>${tablaDatos(periodo.evidencia)}`;
   else if (periodo.fecha_cierre && periodo.resultado !== null && periodo.resultado !== undefined)
     estado = `<p class="nota">No se conserva registro de cómo terminó este periodo.</p>`;
 
   return `
     <section class="periodo">
       <p class="rotulo">Periodo ${indice + 1}${periodo.es_actual ? " · actual" : ""}</p>
-      <h3>${esc(periodo.nombre || periodo.id_periodo)} <span class="resultado">${esc(resultado.texto)}</span></h3>
+      <h3>${esc(periodo.nombre || periodoCorto(periodo))} <span class="resultado">${esc(resultado.texto)}</span></h3>
       <p class="suave">${esc(rangoPeriodo(periodo))}${fechas ? ` · ${esc(fechas)}` : ""}</p>
       ${resultado.explicacion ? `<p>${esc(resultado.explicacion)}</p>` : ""}
       ${estado}
@@ -106,7 +107,9 @@ export function construirInforme({ datos, generadoPor }) {
   const madurez =
     ind.avanceMadurez === null
       ? "Sin nivel"
-      : `${ind.avanceMadurez >= 0 ? "+" : ""}${ind.avanceMadurez} (${ind.madurezInicial} → ${ind.madurezActual})`;
+      : ind.avanceMadurez === 0
+        ? `Sin cambios (${ind.madurezActual})`
+        : `${ind.avanceMadurez >= 0 ? "+" : ""}${ind.avanceMadurez} (${ind.madurezInicial} → ${ind.madurezActual})`;
 
   return `<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
