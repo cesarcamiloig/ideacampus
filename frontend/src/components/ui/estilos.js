@@ -4,6 +4,10 @@
 // Estas clases se reutilizan en toda la app para que Tailwind genere un solo CSS compacto.
 
 export const FOCO = "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ufps/15"
+
+// Entrada deslizada de listas, filas y vistas (solo opacidad con "reducir movimiento").
+// Para entrar en cascada, combinar con cascada(i) de utilidades.js
+export const ENTRADA = "animate-deslizar motion-reduce:animate-desvanecer"
 export const PRESION =
     "transition-[transform,background-color,color,box-shadow] duration-150 ease-out-suave active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
 

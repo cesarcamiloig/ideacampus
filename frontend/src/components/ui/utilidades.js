@@ -4,6 +4,11 @@ import { useCallback, useEffect, useRef } from "react";
 export const SALIDA_PANEL_MS = 200;
 export const SALIDA_FILA_MS = 160;
 
+// Retraso de entrada en cascada: 45 ms entre elementos, con tope para que las listas largas no esperen
+export function cascada(indice, paso = 45, maximo = 8) {
+  return { animationDelay: `${Math.min(indice, maximo) * paso}ms` };
+}
+
 export function prefiereMenosMovimiento() {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }

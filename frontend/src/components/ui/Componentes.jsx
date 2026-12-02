@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { AlertCircle, Check, ChevronDown, Loader2, RefreshCw, Search, X } from "lucide-react";
 import {
   AYUDA,
@@ -394,6 +394,55 @@ export function Pestanas({ opciones, valor, onChange, etiqueta = "Secciones", cl
           </button>
         );
       })}
+    </div>
+  );
+}
+
+// Sección que se abre y se cierra deslizándose (reemplaza a <details>).
+// Abre pausado (380 ms) y cierra rápido (200 ms): abrir se siente cuidado y cerrar no estorba.
+// La altura se anima con grid-template-rows 0fr → 1fr, que funciona con contenido de cualquier alto.
+export function Desplegable({ titulo, icono: Icono, abiertoInicial = false, className = "", children }) {
+  const [abierto, setAbierto] = useState(abiertoInicial);
+  const id = useId();
+  const duracion = abierto ? "duration-[380ms]" : "duration-200";
+
+  return (
+    <div className={`rounded-xl ring-1 ring-slate-200 ${className}`}>
+      <button
+        type="button"
+        aria-expanded={abierto}
+        aria-controls={id}
+        onClick={() => setAbierto((v) => !v)}
+        className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-left text-sm font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-50 ${FOCO}`}
+      >
+        <span className="inline-flex items-center gap-2">
+          {Icono && <Icono className="h-4 w-4 text-ufps" aria-hidden="true" />}
+          {titulo}
+        </span>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ease-out-suave motion-reduce:transition-none ${duracion} ${
+            abierto ? "rotate-180" : ""
+          }`}
+          aria-hidden="true"
+        />
+      </button>
+      <div
+        id={id}
+        inert={!abierto}
+        className={`grid transition-[grid-template-rows,opacity] ease-out-suave motion-reduce:transition-opacity ${duracion} ${
+          abierto ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        }`}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div
+            className={`border-t border-slate-200 p-4 transition-transform ease-out-suave motion-reduce:transition-none ${duracion} ${
+              abierto ? "translate-y-0" : "-translate-y-1"
+            }`}
+          >
+            {children}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

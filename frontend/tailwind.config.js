@@ -81,11 +81,29 @@ export default {
           from: { opacity: "0" },
           to: { opacity: "1" },
         },
+        // Entrada de contenido con deslizamiento suave (listas, filas, vistas)
+        deslizar: {
+          from: { opacity: "0", transform: "translateY(8px)" },
+          to: { opacity: "1", transform: "translateY(0)" },
+        },
+        // Cambio de paso en un recorrido: entra desde el lado hacia donde se avanzó
+        "entrar-derecha": {
+          from: { opacity: "0", transform: "translateX(16px)" },
+          to: { opacity: "1", transform: "translateX(0)" },
+        },
+        "entrar-izquierda": {
+          from: { opacity: "0", transform: "translateX(-16px)" },
+          to: { opacity: "1", transform: "translateX(0)" },
+        },
       },
       animation: {
         aparecer: "aparecer 200ms cubic-bezier(0.23, 1, 0.32, 1) both",
         confirmar: "confirmar 240ms cubic-bezier(0.23, 1, 0.32, 1) both",
         desvanecer: "desvanecer 150ms ease both",
+        // Más pausadas que las de botones: se leen como un recorrido, sin sentirse lentas (ease-out fuerte)
+        deslizar: "deslizar 380ms cubic-bezier(0.23, 1, 0.32, 1) both",
+        "entrar-derecha": "entrar-derecha 400ms cubic-bezier(0.23, 1, 0.32, 1) both",
+        "entrar-izquierda": "entrar-izquierda 400ms cubic-bezier(0.23, 1, 0.32, 1) both",
       },
     },
   },

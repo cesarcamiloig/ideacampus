@@ -1,34 +1,45 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight,
-  Camera,
+  CalendarRange,
+  ChevronLeft,
+  ChevronRight,
   CircleDot,
   ClipboardCheck,
+  Download,
   FolderClosed,
   FolderKanban,
+  GitCompareArrows,
   GraduationCap,
   Handshake,
+  History,
+  Info,
   Lightbulb,
   LogIn,
   RefreshCw,
   Route,
   ShieldOff,
   TrendingUp,
-  User,
   Users,
 } from "lucide-react";
 import {
-  BLOQUE_SUAVE,
+  BOTON_PRIMARIO,
   BOTON_SECUNDARIO,
+  BOTON_SECUNDARIO_SM,
   CabeceraTarjeta,
   Dato,
+  Desplegable,
   Distintivo,
+  ENTRADA,
   Estadistica,
   Estadisticas,
   FOCO,
+  PRESION,
   Pestanas,
   Rotulo,
+  Selector,
   Tarjeta,
+  cascada,
+  prefiereMenosMovimiento,
 } from "../../../components/ui";
 import { useAuth } from "../../../context/AuthContext";
 import { Esqueleto, EstadoCompleto } from "../../gestion_acompaniamiento/components/panelComun";
@@ -36,17 +47,20 @@ import { useManejarErrorSesion } from "../../gestion_acompaniamiento/components/
 import { getTrayectoria } from "../services/trayectoriaService";
 import {
   contarPorCategoria,
-  describirCambio,
   etiquetaCategoria,
   formatFecha,
   formatFechaHora,
   formatNota,
+  fraseCambio,
+  indicadoresTrayectoria,
   infoResultado,
   rangoPeriodo,
   resumenNotas,
+  resumenTrayectoria,
   textoLegible,
-  tonoEstadoProyecto,
 } from "../utils/trayectoriaUtils";
+import { descargarInforme } from "../utils/informeTrayectoria";
+import ComparadorVersiones from "./ComparadorVersiones";
 import { VistaPagina } from "./LineaTiempoPanel";
 
 const ICONOS_CATEGORIA = {
@@ -58,186 +72,232 @@ const ICONOS_CATEGORIA = {
   madurez: TrendingUp,
 };
 
-// Categorías cuyos cambios son personas asignadas o retiradas
-const CATEGORIAS_PERSONA = ["proyecto", "mentoria", "equipo"];
-
 // Sin token responde 403 (no 401), así que el apiClient no limpia la sesión
 const SIN_CREDENCIALES = /credentials were not provided/i;
 
 const nombreDe = (persona) => persona?.nombre || null;
 
 // ---------------------------------------------------------------------------
-// Foto del proyecto: la misma forma sirve para `vigente` y para `periodos[].evidencia`
+// Pasos del recorrido: cada periodo, más "Sin periodo" (al inicio) y "Hoy" (si no hay periodo abierto)
 // ---------------------------------------------------------------------------
 
-function TextoVacio({ children = "Sin asignar" }) {
-  return <span className="text-slate-500">{children}</span>;
+function armarPasos(datos) {
+  const periodos = datos.periodos || [];
+  const sinPeriodo = datos.cambios_sin_periodo || [];
+  const pasos = [];
+
+  if (sinPeriodo.length) {
+    pasos.push({
+      clave: "sin-periodo",
+      tipo: "sinPeriodo",
+      corto: "Sin periodo",
+      subtitulo: "Cambios sueltos",
+      titulo: "Cambios sin periodo académico",
+      cambios: sinPeriodo,
+    });
+  }
+  periodos.forEach((periodo) => {
+    pasos.push({
+      clave: `periodo-${periodo.id_periodo}`,
+      tipo: "periodo",
+      corto: periodo.id_periodo,
+      subtitulo: periodo.es_actual ? "Hoy" : infoResultado(periodo.resultado).texto,
+      titulo: periodo.nombre || `Periodo ${periodo.id_periodo}`,
+      cambios: periodo.cambios || [],
+      periodo,
+    });
+  });
+  // Si ningún periodo está abierto (p. ej. el proyecto ya finalizó), el estado de hoy va en su propio paso
+  if (!periodos.some((p) => p.es_actual)) {
+    pasos.push({ clave: "hoy", tipo: "hoy", corto: "Hoy", subtitulo: "Estado actual", titulo: "Cómo está hoy", cambios: [] });
+  }
+  return pasos;
 }
 
-function FotoProyecto({ datos }) {
+function pasoInicial(pasos) {
+  const actual = pasos.find((p) => p.periodo?.es_actual);
+  return (actual || pasos[pasos.length - 1])?.clave;
+}
+
+// Línea horizontal de semestres: cada uno es un botón que muestra ese periodo
+function LineaPeriodos({ pasos, seleccion, onElegir }) {
+  return (
+    <ol className="-mx-2 flex overflow-x-auto px-2 pb-1" aria-label="Periodos de la iniciativa">
+      {pasos.map((paso, i) => {
+        const activo = paso.clave === seleccion;
+        const esHoy = paso.periodo?.es_actual || paso.tipo === "hoy";
+        return (
+          <li key={paso.clave} className="relative flex min-w-[7.5rem] flex-1 justify-center">
+            {i > 0 && <span className="absolute left-0 right-1/2 top-[1.4rem] h-0.5 bg-slate-200" aria-hidden="true" />}
+            {i < pasos.length - 1 && (
+              <span className="absolute left-1/2 right-0 top-[1.4rem] h-0.5 bg-slate-200" aria-hidden="true" />
+            )}
+            <button
+              type="button"
+              onClick={() => onElegir(paso.clave)}
+              aria-pressed={activo}
+              className={`group relative flex flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-center ${PRESION} ${FOCO}`}
+            >
+              <span
+                className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ring-4 ring-white transition-[background-color,color,transform] duration-300 ease-out-suave motion-reduce:transition-colors ${
+                  activo
+                    ? "scale-110 bg-ufps text-white"
+                    : esHoy
+                      ? "bg-slate-900 text-white group-hover:bg-slate-700"
+                      : "bg-slate-200 text-slate-700 group-hover:bg-slate-300"
+                }`}
+                aria-hidden="true"
+              >
+                {paso.tipo === "sinPeriodo" ? "·" : i + 1 - (pasos[0].tipo === "sinPeriodo" ? 1 : 0)}
+              </span>
+              <span className={`text-sm font-semibold transition-colors duration-300 ${activo ? "text-ufps" : "text-slate-900"}`}>
+                {paso.corto}
+              </span>
+              <span className="max-w-[9rem] text-[11px] leading-tight text-slate-500">{paso.subtitulo}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Datos del proyecto (misma forma para `vigente` y para la foto de un periodo cerrado)
+// ---------------------------------------------------------------------------
+
+function DatosProyecto({ datos }) {
   const { proyecto, iniciativa, equipo, notas, madurez, actividades, evidencias } = datos || {};
   const nota = resumenNotas(notas);
-  const mentores = proyecto?.mentores || [];
   const miembros = equipo?.miembros || [];
+  const mentores = proyecto?.mentores || [];
+  const textoEquipo = equipo ? equipo.nombre || "Sin nombre" : "Sin equipo";
+  const detalleEquipo = equipo ? `${miembros.length} ${miembros.length === 1 ? "integrante" : "integrantes"}` : undefined;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {proyecto ? (
         <Estadisticas columnas="sm:grid-cols-2 lg:grid-cols-4">
           <Estadistica etiqueta="Nota global" valor={nota.valor} detalle={nota.detalle} icono={ClipboardCheck} />
-          <Estadistica
-            etiqueta="Madurez"
-            valor={madurez?.nivel || "Sin nivel"}
-            detalle={madurez?.fecha ? `Desde ${formatFecha(madurez.fecha)}` : undefined}
-            icono={TrendingUp}
-          />
-          <Estadistica
-            etiqueta="Actividades"
-            valor={actividades?.total ? `${actividades.completadas ?? 0} de ${actividades.total}` : "Sin actividades"}
-            detalle={actividades?.total ? "completadas" : undefined}
-            icono={FolderKanban}
-          />
-          <Estadistica
-            etiqueta="Evidencias"
-            valor={evidencias?.length ?? 0}
-            detalle={`${datos.registros_avance ?? 0} registros de avance`}
-            icono={Camera}
-          />
+          <Estadistica etiqueta="Madurez" valor={madurez?.nivel || "Sin nivel"} icono={TrendingUp} />
+          <Estadistica etiqueta="Tutor" valor={nombreDe(proyecto.tutor) || "Sin asignar"} icono={GraduationCap} />
+          <Estadistica etiqueta="Equipo" valor={textoEquipo} detalle={detalleEquipo} icono={Users} />
         </Estadisticas>
       ) : (
-        <p className={`${BLOQUE_SUAVE} text-sm text-slate-700`}>
-          La iniciativa no tiene proyecto: no hay notas, madurez, evidencias ni actividades que mostrar.
-        </p>
+        <Estadisticas columnas="sm:grid-cols-2">
+          <Estadistica
+            etiqueta="Estado de la iniciativa"
+            valor={iniciativa?.estado ? textoLegible(iniciativa.estado) : "Sin estado"}
+            detalle="Todavía no es proyecto"
+            icono={Lightbulb}
+          />
+          <Estadistica etiqueta="Equipo" valor={textoEquipo} detalle={detalleEquipo} icono={Users} />
+        </Estadisticas>
       )}
 
-      <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Dato etiqueta="Estado de la iniciativa" icono={Lightbulb}>
-          {iniciativa?.estado ? textoLegible(iniciativa.estado) : <TextoVacio>Sin estado</TextoVacio>}
-          {iniciativa?.etapa_actual && <> · etapa {textoLegible(iniciativa.etapa_actual).toLowerCase()}</>}
-        </Dato>
-        <Dato etiqueta="Titular" icono={User}>
-          {nombreDe(iniciativa?.titular) || <TextoVacio />}
-        </Dato>
-        <Dato etiqueta="Equipo" icono={Users}>
-          {equipo ? (
-            <>
-              {equipo.nombre || "Sin nombre"} · {miembros.length} {miembros.length === 1 ? "integrante" : "integrantes"}
-              {nombreDe(equipo.lider) && <> · líder {equipo.lider.nombre}</>}
-            </>
-          ) : (
-            <TextoVacio>Sin equipo</TextoVacio>
+      <Desplegable titulo="Ver todos los datos">
+        <div className="space-y-5">
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Dato etiqueta="Estado de la iniciativa">{iniciativa?.estado ? textoLegible(iniciativa.estado) : "Sin estado"}</Dato>
+            <Dato etiqueta="Etapa">{iniciativa?.etapa_actual ? textoLegible(iniciativa.etapa_actual) : "Sin etapa"}</Dato>
+            <Dato etiqueta="Titular">{nombreDe(iniciativa?.titular) || "Sin titular"}</Dato>
+            <Dato etiqueta="Líder del equipo">{nombreDe(equipo?.lider) || "Sin líder"}</Dato>
+            <Dato etiqueta="Integrantes">{miembros.length ? miembros.map(nombreDe).filter(Boolean).join(", ") : "Sin integrantes"}</Dato>
+            {proyecto && (
+              <>
+                <Dato etiqueta="Evaluador">{nombreDe(proyecto.evaluador) || "Sin asignar"}</Dato>
+                <Dato etiqueta="Coordinador">{nombreDe(proyecto.coordinador) || "Sin asignar"}</Dato>
+                <Dato etiqueta="Mentores">{mentores.length ? mentores.map(nombreDe).filter(Boolean).join(", ") : "Sin mentores"}</Dato>
+                <Dato etiqueta="Actividades completadas">
+                  {actividades?.total ? `${actividades.completadas ?? 0} de ${actividades.total}` : "Sin actividades"}
+                </Dato>
+                <Dato etiqueta="Evidencias">{evidencias?.length ?? 0}</Dato>
+                <Dato etiqueta="Registros de avance">{datos.registros_avance ?? 0}</Dato>
+              </>
+            )}
+          </dl>
+
+          {notas?.hitos?.length > 0 && (
+            <div className="space-y-2">
+              <Rotulo>Notas por hito</Rotulo>
+              <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+                {notas.hitos.map((hito) => {
+                  const valor = formatNota(hito.nota);
+                  return (
+                    <li key={hito.numero_hito} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm">
+                      <span className="min-w-0">
+                        <span className="font-semibold text-slate-900">
+                          Hito {hito.numero_hito}
+                          {hito.nombre && hito.nombre !== `Hito ${hito.numero_hito}` ? `: ${hito.nombre}` : ""}
+                        </span>
+                        {hito.ponderacion && (
+                          <span className="ml-1.5 text-xs text-slate-500">
+                            (vale {formatNota(hito.ponderacion)?.replace(/\.00$/, "")}%)
+                          </span>
+                        )}
+                      </span>
+                      {valor === null ? (
+                        <Distintivo tono="gris">Sin calificar</Distintivo>
+                      ) : (
+                        <Distintivo tono={Number(valor) >= 3 ? "rojo" : "alerta"}>{valor}</Distintivo>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           )}
-        </Dato>
-        {proyecto && (
-          <>
-            <Dato etiqueta="Tutor" icono={GraduationCap}>
-              {nombreDe(proyecto.tutor) || <TextoVacio />}
-            </Dato>
-            <Dato etiqueta="Evaluador" icono={ClipboardCheck}>
-              {nombreDe(proyecto.evaluador) || <TextoVacio />}
-            </Dato>
-            <Dato etiqueta="Coordinador" icono={User}>
-              {nombreDe(proyecto.coordinador) || <TextoVacio />}
-            </Dato>
-            <Dato etiqueta="Mentores" icono={Handshake}>
-              {mentores.length ? mentores.map(nombreDe).filter(Boolean).join(", ") : <TextoVacio>Sin mentores</TextoVacio>}
-            </Dato>
-          </>
-        )}
-      </dl>
-
-      {notas?.hitos?.length > 0 && (
-        <div className="space-y-2">
-          <Rotulo>Notas por hito</Rotulo>
-          <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
-            {notas.hitos.map((hito) => {
-              const valor = formatNota(hito.nota);
-              return (
-                <li key={hito.numero_hito} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm">
-                  <span className="min-w-0">
-                    <span className="font-semibold text-slate-900">
-                      Hito {hito.numero_hito}
-                      {hito.nombre && hito.nombre !== `Hito ${hito.numero_hito}` ? `: ${hito.nombre}` : ""}
-                    </span>
-                    {hito.ponderacion && (
-                      <span className="ml-1.5 text-xs text-slate-500">({formatNota(hito.ponderacion)?.replace(/\.00$/, "")}%)</span>
-                    )}
-                  </span>
-                  {valor === null ? (
-                    <Distintivo tono="gris">Sin calificar</Distintivo>
-                  ) : (
-                    <Distintivo tono={Number(valor) >= 3 ? "rojo" : "alerta"}>{valor}</Distintivo>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
         </div>
-      )}
+      </Desplegable>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Cambios
+// Cambios como frases: "Se asignó a Ana Torres como tutor" · por Carlos Pérez · 2 feb 2026
 // ---------------------------------------------------------------------------
 
-function DescripcionCambio({ cambio }) {
-  const { tipo, anterior, nuevo } = describirCambio(cambio);
-  const esPersona = CATEGORIAS_PERSONA.includes(cambio.categoria) && !/creado|disuelto/i.test(cambio.campo || "");
-
-  if (tipo === "asignado") {
-    return (
-      <p className="text-sm text-slate-700">
-        {esPersona ? "Se asignó a " : "Se registró "}
-        <strong className="font-semibold text-slate-900">{nuevo}</strong>
-      </p>
-    );
-  }
-  if (tipo === "quitado") {
-    return (
-      <p className="text-sm text-slate-700">
-        {esPersona ? "Se retiró a " : "Se quitó "}
-        <strong className="font-semibold text-slate-900">{anterior}</strong>
-      </p>
-    );
-  }
+function FraseCambio({ cambio }) {
   return (
-    <p className="flex flex-wrap items-center gap-1.5 text-sm text-slate-700">
-      <span className="text-slate-500 line-through decoration-slate-400">{anterior ?? "Sin valor"}</span>
-      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-ufps" aria-hidden="true" />
-      <span className="sr-only">cambió a</span>
-      <strong className="font-semibold text-slate-900">{nuevo ?? "Sin valor"}</strong>
+    <p className="text-sm text-slate-800">
+      {fraseCambio(cambio).map((parte, i) =>
+        parte.valor !== undefined ? (
+          <strong key={i} className="font-semibold text-slate-900">
+            {parte.valor}
+          </strong>
+        ) : (
+          <span key={i}>{parte.texto}</span>
+        ),
+      )}
     </p>
   );
 }
 
 function ListaCambios({ cambios }) {
   return (
-    <ol className="relative ml-3.5 space-y-3 border-l-2 border-slate-200">
+    <ol className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
       {cambios.map((cambio, i) => {
         const Icono = ICONOS_CATEGORIA[cambio.categoria] || CircleDot;
         const fecha = formatFechaHora(cambio.fecha);
         return (
-          <li key={`${cambio.fecha}-${cambio.campo}-${i}`} className="ml-7">
+          <li key={`${cambio.fecha}-${cambio.campo}-${i}`} className={`flex gap-3 px-3.5 py-3 ${ENTRADA}`} style={cascada(i)}>
             <span
-              className="absolute -left-3.5 flex h-7 w-7 items-center justify-center rounded-full bg-slate-800 text-white ring-4 ring-white"
-              aria-hidden="true"
+              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-superficie text-slate-700"
+              title={etiquetaCategoria(cambio.categoria)}
             >
-              <Icono className="h-3.5 w-3.5" />
+              <Icono className="h-4 w-4" aria-hidden="true" />
+              <span className="sr-only">{etiquetaCategoria(cambio.categoria)}:</span>
             </span>
-            <div className="space-y-1 rounded-2xl bg-white p-3.5 ring-1 ring-slate-200">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
-                <span className="font-semibold uppercase tracking-wide text-slate-700">{etiquetaCategoria(cambio.categoria)}</span>
-                <span aria-hidden="true">·</span>
-                {fecha ? <time dateTime={cambio.fecha}>{fecha}</time> : <span>Sin fecha</span>}
-              </div>
-              <p className="break-words text-sm font-semibold text-slate-900">{cambio.campo}</p>
-              <DescripcionCambio cambio={cambio} />
-              <p className="inline-flex items-center gap-1 text-xs text-slate-600">
-                <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="sr-only">Hecho por:</span>
-                {cambio.autor || "Sin autor registrado"}
+            <div className="min-w-0 space-y-0.5">
+              <FraseCambio cambio={cambio} />
+              <p className="text-xs text-slate-500">
+                {cambio.autor ? `Por ${cambio.autor}` : "Autor no registrado"}
+                {fecha && (
+                  <>
+                    {" · "}
+                    <time dateTime={cambio.fecha}>{fecha}</time>
+                  </>
+                )}
               </p>
             </div>
           </li>
@@ -247,205 +307,248 @@ function ListaCambios({ cambios }) {
   );
 }
 
-function CambiosFiltrados({ cambios, filtro }) {
+function SeccionCambios({ cambios }) {
+  const [filtro, setFiltro] = useState("todos");
+  const conteo = useMemo(() => contarPorCategoria(cambios), [cambios]);
+  const categorias = Object.keys(conteo);
   const visibles = filtro === "todos" ? cambios : cambios.filter((c) => c.categoria === filtro);
-  if (cambios.length === 0) return <p className="text-sm text-slate-500">No se registraron cambios en este periodo.</p>;
-  if (visibles.length === 0) {
-    return (
-      <p className="text-sm text-slate-500">
-        Sin cambios de {etiquetaCategoria(filtro).toLowerCase()} en este periodo.
-      </p>
-    );
-  }
-  return <ListaCambios cambios={visibles} />;
+
+  return (
+    <section className="space-y-3" aria-label="Qué pasó en este periodo">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <h3 className="text-base font-semibold text-slate-900">
+          Qué pasó en este periodo <span className="font-normal text-slate-500">({cambios.length})</span>
+        </h3>
+        {categorias.length > 1 && (
+          <Selector
+            className="sm:w-56"
+            valor={filtro}
+            onChange={setFiltro}
+            aria-label="Mostrar cambios de"
+            opciones={[
+              { valor: "todos", texto: "Todos los cambios" },
+              ...categorias.map((c) => ({ valor: c, texto: `${etiquetaCategoria(c)} (${conteo[c]})` })),
+            ]}
+          />
+        )}
+      </div>
+      {cambios.length === 0 ? (
+        <p className="text-sm text-slate-500">No se registraron cambios en este periodo.</p>
+      ) : (
+        // La clave por filtro hace que la lista vuelva a entrar en cascada al filtrar
+        <ListaCambios key={filtro} cambios={visibles} />
+      )}
+    </section>
+  );
 }
 
 // ---------------------------------------------------------------------------
-// Periodo
+// Detalle del paso elegido
 // ---------------------------------------------------------------------------
 
-function FotoDelCierre({ periodo }) {
-  const cerrado = Boolean(periodo.fecha_cierre);
+function Explicacion({ children }) {
+  return (
+    <p className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3.5 text-sm leading-relaxed text-slate-700">
+      <Info className="mt-0.5 h-4 w-4 shrink-0 text-ufps" aria-hidden="true" />
+      <span>{children}</span>
+    </p>
+  );
+}
 
-  if (periodo.es_actual) {
+// Qué datos mostrar del paso: hoy (vigente), la foto del cierre o un aviso de que no hay foto
+function EstadoDelPaso({ paso, vigente }) {
+  const periodo = paso.periodo;
+
+  if (paso.tipo === "hoy" || periodo?.es_actual) {
     return (
-      <p className={`${BLOQUE_SUAVE} text-sm text-slate-700`}>
-        Periodo en curso: su estado es el vigente, el que aparece arriba en <strong>Cómo está hoy</strong>.
-      </p>
+      <section className="space-y-3" aria-label="Cómo está hoy">
+        <h3 className="text-base font-semibold text-slate-900">Cómo está hoy</h3>
+        <DatosProyecto datos={vigente} />
+      </section>
     );
   }
+  if (!periodo) return null;
   if (periodo.evidencia) {
     return (
-      <details className="group rounded-xl ring-1 ring-slate-200 [&_summary::-webkit-details-marker]:hidden">
-        <summary
-          className={`flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 ${FOCO}`}
-        >
-          <span className="inline-flex items-center gap-2">
-            <Camera className="h-4 w-4 text-ufps" aria-hidden="true" />
-            Así terminó en {periodo.id_periodo}
-          </span>
-          <span className="text-xs font-medium text-slate-500 group-open:hidden">Ver foto del cierre</span>
-          <span className="hidden text-xs font-medium text-slate-500 group-open:inline">Ocultar</span>
-        </summary>
-        <div className="space-y-4 border-t border-slate-200 p-4">
-          <p className="text-xs text-slate-600">
-            Foto histórica tomada al cerrar el periodo{periodo.fecha_cierre ? ` (${formatFecha(periodo.fecha_cierre)})` : ""}.
-            No refleja el estado actual de la iniciativa.
+      <section className="space-y-3" aria-label={`Cómo terminó en ${periodo.id_periodo}`}>
+        <div>
+          <h3 className="text-base font-semibold text-slate-900">Cómo terminó en {periodo.id_periodo}</h3>
+          <p className="text-xs text-slate-500">
+            Así quedó al cerrar el periodo{periodo.fecha_cierre ? ` (${formatFecha(periodo.fecha_cierre)})` : ""}. Los datos de hoy
+            pueden ser distintos.
           </p>
-          <FotoProyecto datos={periodo.evidencia} />
         </div>
-      </details>
+        <DatosProyecto datos={periodo.evidencia} />
+      </section>
     );
   }
-  if (periodo.resultado === null || periodo.resultado === undefined) {
-    return (
-      <p className={`${BLOQUE_SUAVE} text-sm text-slate-700`}>
-        La iniciativa todavía no era proyecto en este periodo: solo se registran sus cambios.
-      </p>
-    );
-  }
-  if (cerrado) {
-    return <p className={`${BLOQUE_SUAVE} text-sm text-slate-700`}>No se conserva registro de este periodo.</p>;
+  if (periodo.fecha_cierre && periodo.resultado !== null && periodo.resultado !== undefined) {
+    return <Explicacion>No se conserva registro de cómo terminó este periodo.</Explicacion>;
   }
   return null;
 }
 
-function TarjetaPeriodo({ periodo, filtro }) {
-  const resultado = infoResultado(periodo.resultado);
-  const idTitulo = `periodo-${periodo.id_periodo}`;
-  const vinculado = formatFecha(periodo.fecha_vinculacion);
-  const cerrado = formatFecha(periodo.fecha_cierre);
-  const cambios = periodo.cambios || [];
+// Animación de entrada del periodo: desde el lado hacia donde se avanzó en la línea de semestres
+const ENTRADA_DIRECCION = {
+  derecha: "animate-entrar-derecha motion-reduce:animate-desvanecer",
+  izquierda: "animate-entrar-izquierda motion-reduce:animate-desvanecer",
+};
+
+function DetallePaso({ paso, pasos, vigente, onElegir, direccion }) {
+  const indice = pasos.findIndex((p) => p.clave === paso.clave);
+  const anterior = pasos[indice - 1];
+  const siguiente = pasos[indice + 1];
+  const periodo = paso.periodo;
+  const resultado = periodo ? infoResultado(periodo.resultado) : null;
+
+  const explicacion =
+    paso.tipo === "sinPeriodo"
+      ? "Estos cambios se hicieron cuando no había ningún periodo académico al cual asociarlos."
+      : paso.tipo === "hoy"
+        ? "Ningún periodo está abierto en este momento. Estos son los datos actuales de la iniciativa."
+        : resultado.explicacion;
 
   return (
-    <li>
-      <Tarjeta
-        aria-labelledby={idTitulo}
-        className={periodo.es_actual ? "ring-2 ring-ufps" : ""}
-        cabecera={
-          <CabeceraTarjeta
-            id={idTitulo}
-            seccion={periodo.es_actual ? "Periodo actual" : "Periodo académico"}
-            titulo={periodo.nombre || periodo.id_periodo}
-            descripcion={rangoPeriodo(periodo)}
-            acciones={<Distintivo tono={resultado.tono}>{resultado.texto}</Distintivo>}
-          />
-        }
-      >
-        <div className="space-y-5">
-          {(vinculado || cerrado) && (
-            <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-              {vinculado && <span>Vinculado el {vinculado}</span>}
-              {cerrado && <span>Cerrado el {cerrado}</span>}
-            </p>
-          )}
-          <FotoDelCierre periodo={periodo} />
-          <div className="space-y-3">
-            <Rotulo>Cambios del periodo ({cambios.length})</Rotulo>
-            <CambiosFiltrados cambios={cambios} filtro={filtro} />
-          </div>
-        </div>
-      </Tarjeta>
-    </li>
+    <Tarjeta
+      aria-labelledby="titulo-paso"
+      className={ENTRADA_DIRECCION[direccion] || ""}
+      cabecera={
+        <CabeceraTarjeta
+          id="titulo-paso"
+          seccion={periodo?.es_actual ? "Periodo actual" : periodo ? "Periodo académico" : paso.corto}
+          titulo={paso.titulo}
+          descripcion={periodo ? rangoPeriodo(periodo) : undefined}
+          acciones={resultado && <Distintivo tono={resultado.tono}>{resultado.texto}</Distintivo>}
+        />
+      }
+    >
+      <div className="space-y-6">
+        {explicacion && <Explicacion>{explicacion}</Explicacion>}
+        <EstadoDelPaso paso={paso} vigente={vigente} />
+        {paso.tipo !== "hoy" && <SeccionCambios cambios={paso.cambios} />}
+
+        {(anterior || siguiente) && (
+          <nav className="flex items-center justify-between gap-2 border-t border-slate-100 pt-4" aria-label="Recorrer periodos">
+            {anterior ? (
+              <button type="button" onClick={() => onElegir(anterior.clave, { desplazar: true })} className={BOTON_SECUNDARIO_SM}>
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                {anterior.corto}
+              </button>
+            ) : (
+              <span />
+            )}
+            {siguiente && (
+              <button type="button" onClick={() => onElegir(siguiente.clave, { desplazar: true })} className={BOTON_SECUNDARIO_SM}>
+                {siguiente.corto}
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </nav>
+        )}
+      </div>
+    </Tarjeta>
   );
 }
 
-// ---------------------------------------------------------------------------
-// Vista
-// ---------------------------------------------------------------------------
+// Cifras rápidas de toda la trayectoria
+function Indicadores({ datos }) {
+  const ind = useMemo(() => indicadoresTrayectoria(datos), [datos]);
+  const madurez =
+    ind.avanceMadurez === null
+      ? { valor: "Sin nivel", detalle: undefined }
+      : {
+          valor: `${ind.avanceMadurez > 0 ? "+" : ""}${ind.avanceMadurez} ${Math.abs(ind.avanceMadurez) === 1 ? "nivel" : "niveles"}`,
+          detalle: `De ${ind.madurezInicial} a ${ind.madurezActual}`,
+        };
 
-function Contenido({ datos, filtro, setFiltro }) {
-  const vigente = datos.vigente || {};
-  const periodos = datos.periodos || [];
-  const sinPeriodo = datos.cambios_sin_periodo || [];
-  const estadoProyecto = vigente.proyecto?.estado;
-
-  const conteo = useMemo(
-    () => contarPorCategoria([...(datos.periodos || []).map((p) => p.cambios || []), datos.cambios_sin_periodo || []]),
-    [datos],
+  return (
+    <Estadisticas columnas="grid-cols-2 lg:grid-cols-4">
+      <Estadistica
+        etiqueta="Periodos"
+        valor={ind.periodos}
+        detalle={ind.desde ? `Desde ${ind.desde}` : "Sin periodos"}
+        icono={CalendarRange}
+      />
+      <Estadistica etiqueta="Cambios" valor={ind.cambios} detalle="registrados en total" icono={History} />
+      <Estadistica
+        etiqueta="Tutores"
+        valor={ind.tutores}
+        detalle={ind.tutores > 1 ? "Hubo cambio de tutor" : ind.tutores === 1 ? "Mismo tutor siempre" : "Nunca tuvo tutor"}
+        icono={GraduationCap}
+      />
+      <Estadistica etiqueta="Madurez" valor={madurez.valor} detalle={madurez.detalle} icono={TrendingUp} />
+    </Estadisticas>
   );
-  const total = Object.values(conteo).reduce((suma, n) => suma + n, 0);
-  // Si la categoría elegida no existe en esta trayectoria, se muestra todo
-  const filtroActivo = filtro !== "todos" && conteo[filtro] ? filtro : "todos";
+}
+
+const VISTAS = [
+  { id: "recorrido", label: "Recorrido por periodos", icono: Route },
+  { id: "comparar", label: "Comparar versiones", icono: GitCompareArrows },
+];
+
+function Contenido({ datos }) {
+  const { usuario } = useAuth();
+  const pasos = useMemo(() => armarPasos(datos), [datos]);
+  const [seleccion, setSeleccion] = useState(() => pasoInicial(pasos));
+  const [direccion, setDireccion] = useState(null);
+  const [vista, setVista] = useState("recorrido");
+  const recorridoRef = useRef(null);
+  const paso = pasos.find((p) => p.clave === seleccion) || pasos[pasos.length - 1];
+
+  // desplazar: desde los botones del final de la tarjeta, se sube suavemente a la línea de semestres
+  const elegir = (clave, { desplazar = false } = {}) => {
+    if (clave === paso.clave) return;
+    const desde = pasos.findIndex((p) => p.clave === paso.clave);
+    const hacia = pasos.findIndex((p) => p.clave === clave);
+    setDireccion(hacia > desde ? "derecha" : "izquierda");
+    setSeleccion(clave);
+    if (desplazar) {
+      recorridoRef.current?.scrollIntoView({ block: "start", behavior: prefiereMenosMovimiento() ? "auto" : "smooth" });
+    }
+  };
 
   return (
     <div className="space-y-6">
-      <Tarjeta
-        cabecera={
-          <CabeceraTarjeta
-            seccion="Estado vigente"
-            titulo="Cómo está hoy"
-            descripcion="Datos reales al momento de la consulta."
-            acciones={
-              estadoProyecto ? (
-                <Distintivo tono={tonoEstadoProyecto(estadoProyecto)}>Proyecto {textoLegible(estadoProyecto).toLowerCase()}</Distintivo>
-              ) : (
-                <Distintivo tono="contorno">Sin proyecto</Distintivo>
-              )
-            }
-          />
-        }
-      >
-        <FotoProyecto datos={vigente} />
+      <Tarjeta>
+        <div className="space-y-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <p className="text-sm font-semibold leading-relaxed text-slate-900">{resumenTrayectoria(datos.periodos)}</p>
+            <button
+              type="button"
+              onClick={() => descargarInforme({ datos, generadoPor: usuario?.nombre })}
+              className={`${BOTON_PRIMARIO} shrink-0`}
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Descargar informe
+            </button>
+          </div>
+          <Indicadores datos={datos} />
+        </div>
       </Tarjeta>
 
-      <section aria-labelledby="titulo-trayectoria" className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 id="titulo-trayectoria" className="text-lg font-semibold tracking-tight text-slate-900">
-              Trayectoria por periodos
-            </h2>
-            <p className="text-sm text-slate-600">
-              {periodos.length} {periodos.length === 1 ? "periodo" : "periodos"} · {total}{" "}
-              {total === 1 ? "cambio registrado" : "cambios registrados"}
-            </p>
-          </div>
+      <Pestanas opciones={VISTAS} valor={vista} onChange={setVista} etiqueta="Vista de la trayectoria" />
+
+      {vista === "comparar" ? (
+        <div key="comparar" className={ENTRADA}>
+          <ComparadorVersiones datos={datos} />
         </div>
-
-        {total > 0 && (
-          <Pestanas
-            etiqueta="Filtrar cambios por categoría"
-            valor={filtroActivo}
-            onChange={setFiltro}
-            opciones={[
-              { id: "todos", label: "Todos", count: total },
-              ...Object.entries(conteo).map(([categoria, cantidad]) => ({
-                id: categoria,
-                label: etiquetaCategoria(categoria),
-                count: cantidad,
-                icono: ICONOS_CATEGORIA[categoria],
-              })),
-            ]}
-          />
-        )}
-
-        {periodos.length === 0 ? (
+      ) : (
+        <div key="recorrido" ref={recorridoRef} className={`scroll-mt-6 space-y-6 ${ENTRADA}`}>
           <Tarjeta>
-            <EstadoCompleto icono={Route} titulo="Aún no tiene periodos académicos">
-              Cuando la iniciativa quede vinculada a un periodo académico, su trayectoria aparecerá aquí.
-            </EstadoCompleto>
+            <div className="space-y-4">
+              <p className="text-xs text-slate-500">Toca un periodo para ver cómo estaba y qué cambió en él.</p>
+              <LineaPeriodos pasos={pasos} seleccion={paso.clave} onElegir={elegir} />
+            </div>
           </Tarjeta>
-        ) : (
-          <ol className="space-y-5">
-            {periodos.map((periodo) => (
-              <TarjetaPeriodo key={periodo.id_periodo} periodo={periodo} filtro={filtroActivo} />
-            ))}
-          </ol>
-        )}
-      </section>
-
-      {sinPeriodo.length > 0 && (
-        <Tarjeta
-          cabecera={
-            <CabeceraTarjeta
-              seccion="Sin periodo"
-              titulo="Cambios sin periodo académico"
-              descripcion="Se hicieron cuando no había ningún periodo al cual asociarlos."
-            />
-          }
-        >
-          <CambiosFiltrados cambios={sinPeriodo} filtro={filtroActivo} />
-        </Tarjeta>
+          <DetallePaso
+            key={paso.clave}
+            paso={paso}
+            pasos={pasos}
+            vigente={datos.vigente}
+            onElegir={elegir}
+            direccion={direccion}
+          />
+        </div>
       )}
     </div>
   );
@@ -465,7 +568,6 @@ export default function TrayectoriaPeriodosPanel({
   const manejarErrorSesion = useManejarErrorSesion();
   const [estado, setEstado] = useState({ fase: "cargando" }); // cargando | listo | sinSesion | sinPermiso | noEncontrado | error
   const [datos, setDatos] = useState(null);
-  const [filtro, setFiltro] = useState("todos");
 
   const ultimaConsulta = useRef(0);
   const cargar = useCallback(async () => {
@@ -497,7 +599,7 @@ export default function TrayectoriaPeriodosPanel({
         <Esqueleto texto="Cargando la trayectoria..." />
       </Tarjeta>
     ) : estado.fase === "listo" ? (
-      <Contenido datos={datos} filtro={filtro} setFiltro={setFiltro} />
+      <Contenido datos={datos} />
     ) : (
       <Tarjeta>
         {estado.fase === "sinSesion" ? (
@@ -546,7 +648,7 @@ export default function TrayectoriaPeriodosPanel({
       onVolver={onClose}
       anuncio={anuncio}
       enTarjeta={false}
-      descripcion="Versiones y cambios significativos de la iniciativa en cada periodo académico, para reconstruir su trayectoria ante procesos de acreditación."
+      descripcion="La historia de la iniciativa semestre por semestre: cómo estaba, cómo terminó y qué cambió en cada periodo académico."
     >
       {contenido}
     </VistaPagina>
