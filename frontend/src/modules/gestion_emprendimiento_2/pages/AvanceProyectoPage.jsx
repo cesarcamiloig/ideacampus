@@ -18,6 +18,7 @@ import {
   TARJETA,
   TONOS_DISTINTIVO,
   Tarjeta,
+  Colapsable,
 } from "../../../components/ui";
 import {
   getProyectosAvance,
@@ -396,12 +397,11 @@ function EtapaTrayectoria({ etapa, proyectoId, esTutor, abierta, onAlternar, onA
         </div>
         <div className="flex shrink-0 items-center gap-2 pl-10 sm:pl-0">
           <EstadoValidacion estado={etapa.estado_validacion} />
-          <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform motion-reduce:transition-none ${abierta ? "rotate-180" : ""}`} aria-hidden="true" />
+          <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform duration-300 ease-out-suave motion-reduce:transition-none ${abierta ? "rotate-180" : ""}`} aria-hidden="true" />
         </div>
       </button>
 
-      {abierta && (
-        <div className="space-y-6 border-t border-slate-200 p-5 sm:p-6">
+      <Colapsable abierto={abierta} className="space-y-6 border-t border-slate-200 p-5 sm:p-6">
           {etapa.descripcion && <p className="text-sm leading-relaxed text-slate-600">{etapa.descripcion}</p>}
 
           <div className="space-y-2">
@@ -476,8 +476,7 @@ function EtapaTrayectoria({ etapa, proyectoId, esTutor, abierta, onAlternar, onA
               </ul>
             )}
           </div>
-        </div>
-      )}
+      </Colapsable>
     </li>
   );
 }

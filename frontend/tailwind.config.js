@@ -1,6 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: ["class"],
+  // Los efectos hover: solo se aplican con mouse; en pantallas táctiles quedarían "pegados" tras tocar
+  future: { hoverOnlyWhenSupported: true },
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
@@ -95,6 +97,33 @@ export default {
           from: { opacity: "0", transform: "translateX(-16px)" },
           to: { opacity: "1", transform: "translateX(0)" },
         },
+        // Secciones plegables: la altura crece con grid-template-rows (sirve para contenido de cualquier alto)
+        desplegar: {
+          from: { gridTemplateRows: "0fr", opacity: "0" },
+          to: { gridTemplateRows: "1fr", opacity: "1" },
+        },
+        plegar: {
+          from: { gridTemplateRows: "1fr", opacity: "1" },
+          to: { gridTemplateRows: "0fr", opacity: "0" },
+        },
+        // Menús y ventanas: crecen un poco desde su origen (nunca desde scale 0)
+        emerger: {
+          from: { opacity: "0", transform: "scale(0.96) translateY(-4px)" },
+          to: { opacity: "1", transform: "scale(1) translateY(0)" },
+        },
+        // Barra roja del ítem activo del menú lateral
+        marcar: {
+          from: { opacity: "0", transform: "scaleY(0.3)" },
+          to: { opacity: "1", transform: "scaleY(1)" },
+        },
+        // Campana de notificaciones al pasar el mouse
+        campana: {
+          "0%, 100%": { transform: "rotate(0deg)" },
+          "20%": { transform: "rotate(14deg)" },
+          "40%": { transform: "rotate(-10deg)" },
+          "60%": { transform: "rotate(6deg)" },
+          "80%": { transform: "rotate(-3deg)" },
+        },
       },
       animation: {
         aparecer: "aparecer 200ms cubic-bezier(0.23, 1, 0.32, 1) both",
@@ -104,6 +133,12 @@ export default {
         deslizar: "deslizar 380ms cubic-bezier(0.23, 1, 0.32, 1) both",
         "entrar-derecha": "entrar-derecha 400ms cubic-bezier(0.23, 1, 0.32, 1) both",
         "entrar-izquierda": "entrar-izquierda 400ms cubic-bezier(0.23, 1, 0.32, 1) both",
+        // Abrir es pausado; cerrar es más rápido para no estorbar
+        desplegar: "desplegar 380ms cubic-bezier(0.23, 1, 0.32, 1) both",
+        plegar: "plegar 220ms cubic-bezier(0.23, 1, 0.32, 1) both",
+        emerger: "emerger 200ms cubic-bezier(0.23, 1, 0.32, 1) both",
+        marcar: "marcar 260ms cubic-bezier(0.23, 1, 0.32, 1) both",
+        campana: "campana 600ms ease-in-out",
       },
     },
   },

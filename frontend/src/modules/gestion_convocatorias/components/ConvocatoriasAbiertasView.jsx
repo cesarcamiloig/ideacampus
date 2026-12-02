@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Calendar, Clock, FileText, CheckCircle2, ArrowRight, Layers, ChevronDown, ChevronUp, Tag } from "lucide-react";
+import { Calendar, Clock, FileText, CheckCircle2, ArrowRight, Layers, ChevronDown, Tag } from "lucide-react";
 import {
   BOTON_FANTASMA,
   BOTON_PRIMARIO,
@@ -13,6 +13,7 @@ import {
   Pestanas,
   Rotulo,
   TARJETA,
+  Colapsable,
 } from "../../../components/ui";
 import { getConvocatoriasAbiertas } from "../services/postulacionService";
 
@@ -205,20 +206,19 @@ export default function ConvocatoriasAbiertasView({ onSelectConvocatoria, onVerM
                       className={BOTON_FANTASMA}
                     >
                       {isExpanded ? "Ocultar requisitos y rúbrica" : "Ver requisitos y rúbrica"}
-                      {isExpanded ? (
-                        <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                      )}
+                      <ChevronDown
+                        className={`h-4 w-4 transition-transform duration-300 ease-out-suave motion-reduce:transition-none ${isExpanded ? "rotate-180" : ""}`}
+                        aria-hidden="true"
+                      />
                     </button>
                   </div>
                 </div>
 
-                {isExpanded && (
-                  <div
-                    id={idDetalle}
-                    className="mt-5 grid grid-cols-1 gap-4 border-t border-slate-100 pt-5 animate-aparecer motion-reduce:animate-desvanecer md:grid-cols-2"
-                  >
+                <Colapsable
+                  abierto={isExpanded}
+                  id={idDetalle}
+                  className="mt-5 grid grid-cols-1 gap-4 border-t border-slate-100 pt-5 md:grid-cols-2"
+                >
                     <div className="rounded-xl bg-slate-50 p-4">
                       <Rotulo as="h4" className="mb-2 flex items-center gap-1.5">
                         <FileText className="h-3.5 w-3.5 text-ufps" aria-hidden="true" />
@@ -239,8 +239,7 @@ export default function ConvocatoriasAbiertasView({ onSelectConvocatoria, onVerM
                           "Rigor técnico e innovación de la propuesta (40%), Trazabilidad y validación de origen académico (30%), Nivel de madurez tecnológica inicial TRL (30%)."}
                       </p>
                     </div>
-                  </div>
-                )}
+                </Colapsable>
               </article>
             );
           })}

@@ -11,6 +11,13 @@ export const ENTRADA = "animate-deslizar motion-reduce:animate-desvanecer"
 export const PRESION =
     "transition-[transform,background-color,color,box-shadow] duration-150 ease-out-suave active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
 
+// Al pasar el mouse, los botones con fondo suben 1px y ganan sombra: "esto se puede pulsar".
+// Deshabilitados no se mueven; con "reducir movimiento" solo cambia la sombra.
+export const ELEVAR =
+    "hover:-translate-y-px enabled:hover:shadow-md disabled:hover:translate-y-0 motion-reduce:hover:translate-y-0"
+export const ELEVAR_SUAVE =
+    "hover:-translate-y-px enabled:hover:shadow-sm disabled:hover:translate-y-0 motion-reduce:hover:translate-y-0"
+
 // ---------------------------------------------------------------------------
 // Superficies
 // ---------------------------------------------------------------------------
@@ -55,12 +62,12 @@ export const ERROR =
 
 const BOTON_BASE = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold"
 
-export const BOTON_PRIMARIO = `${BOTON_BASE} bg-ufps px-5 text-white shadow-[0_1px_2px_rgba(200,30,30,0.25)] hover:bg-ufps-hover disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none disabled:active:scale-100 ${PRESION} ${FOCO}`
+export const BOTON_PRIMARIO = `${BOTON_BASE} bg-ufps px-5 text-white shadow-[0_1px_2px_rgba(200,30,30,0.25)] hover:bg-ufps-hover disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none disabled:active:scale-100 ${PRESION} ${ELEVAR} ${FOCO}`
 
-export const BOTON_SECUNDARIO = `${BOTON_BASE} bg-white px-4 text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-white disabled:active:scale-100 ${PRESION} ${FOCO}`
+export const BOTON_SECUNDARIO = `${BOTON_BASE} bg-white px-4 text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-white disabled:active:scale-100 ${PRESION} ${ELEVAR_SUAVE} ${FOCO}`
 
 // Acción fuerte que no es la principal (p. ej. "Publicar", "Aprobar")
-export const BOTON_OSCURO = `${BOTON_BASE} bg-slate-900 px-5 text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:active:scale-100 ${PRESION} ${FOCO}`
+export const BOTON_OSCURO = `${BOTON_BASE} bg-slate-900 px-5 text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:active:scale-100 ${PRESION} ${ELEVAR} ${FOCO}`
 
 export const BOTON_FANTASMA = `${BOTON_BASE} px-3 text-slate-600 hover:bg-slate-900/[0.04] hover:text-slate-900 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-transparent disabled:active:scale-100 ${PRESION} ${FOCO}`
 
@@ -72,7 +79,7 @@ export const BOTON_ICONO = `inline-flex h-11 w-11 shrink-0 items-center justify-
 export const BOTON_ICONO_PELIGRO = `inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-900/[0.05] hover:text-ufps disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent ${PRESION} ${FOCO}`
 
 // Enlace de texto ("Ver detalles")
-export const ENLACE = `inline-flex items-center gap-1.5 rounded-md text-sm font-semibold text-slate-900 underline decoration-slate-300 underline-offset-4 hover:decoration-ufps ${FOCO}`
+export const ENLACE = `inline-flex items-center gap-1.5 rounded-md text-sm font-semibold text-slate-900 underline decoration-slate-300 underline-offset-4 transition-[text-decoration-color,color] duration-200 hover:decoration-ufps ${FOCO}`
 
 // ---------------------------------------------------------------------------
 // Distintivos (estado): rojo sólido / negro / gris, nunca pastel
@@ -113,7 +120,7 @@ export function tonoSegmento(index) {
 // Opciones seleccionables en forma de tarjeta (tipo de iniciativa, origen, rol…)
 // ---------------------------------------------------------------------------
 
-export const OPCION = `rounded-xl border bg-white p-4 text-left transition-[border-color,box-shadow,background-color] duration-150 ease-out-suave ${FOCO}`
+export const OPCION = `rounded-xl border bg-white p-4 text-left transition-[border-color,box-shadow,background-color,transform] duration-200 ease-out-suave hover:-translate-y-0.5 hover:shadow-sm motion-reduce:hover:translate-y-0 ${FOCO}`
 export const OPCION_ACTIVA = "border-ufps ring-1 ring-ufps"
 export const OPCION_INACTIVA = "border-slate-200 hover:border-slate-300 hover:bg-slate-50"
 
@@ -130,7 +137,7 @@ export const ZONA_ARCHIVO = "group relative cursor-pointer rounded-2xl border-2 
 
 const BOTON_SM_BASE = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold"
 
-export const BOTON_PRIMARIO_SM = `${BOTON_SM_BASE} bg-ufps text-white hover:bg-ufps-hover disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 ${PRESION} ${FOCO}`
-export const BOTON_OSCURO_SM = `${BOTON_SM_BASE} bg-slate-900 text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 ${PRESION} ${FOCO}`
-export const BOTON_SECUNDARIO_SM = `${BOTON_SM_BASE} bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:text-slate-400 ${PRESION} ${FOCO}`
+export const BOTON_PRIMARIO_SM = `${BOTON_SM_BASE} bg-ufps text-white hover:bg-ufps-hover disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 ${PRESION} ${ELEVAR_SUAVE} ${FOCO}`
+export const BOTON_OSCURO_SM = `${BOTON_SM_BASE} bg-slate-900 text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 ${PRESION} ${ELEVAR_SUAVE} ${FOCO}`
+export const BOTON_SECUNDARIO_SM = `${BOTON_SM_BASE} bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:text-slate-400 ${PRESION} ${ELEVAR_SUAVE} ${FOCO}`
 export const BOTON_PELIGRO_SM = `${BOTON_SM_BASE} bg-white text-ufps ring-1 ring-slate-200 hover:ring-ufps disabled:cursor-not-allowed disabled:text-slate-400 ${PRESION} ${FOCO}`

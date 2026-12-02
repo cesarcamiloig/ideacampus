@@ -3,6 +3,7 @@ import { AlertCircle, Award, ChevronDown, Loader2 } from "lucide-react"
 import { useAuth } from "../../../context/AuthContext"
 import { getEvaluaciones, getMisProyectosPorEvaluar } from "../services/evaluacionService"
 import { BOTON_SECUNDARIO } from "../../../components/ui/estilos"
+import { Colapsable } from "../../../components/ui/Componentes"
 import { NOTA_MAXIMA, TIPOS_INICIATIVA, formatoFecha, formatoNota } from "../utils/evaluacionUtils"
 
 function promedio(valores) {
@@ -10,11 +11,20 @@ function promedio(valores) {
     return numeros.length ? numeros.reduce((t, n) => t + n, 0) / numeros.length : null
 }
 
+// Cada evaluación se despliega deslizándose para ver la nota por criterio y la retroalimentación
 function FilaEvaluacion({ evaluacion }) {
+    const [abierta, setAbierta] = useState(false)
+    const idDetalle = `evaluacion-${evaluacion.id ?? evaluacion.creado}`
     return (
         <li>
-            <details className="group rounded-xl border border-slate-200 bg-white [&_summary::-webkit-details-marker]:hidden">
-                <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ufps/15">
+            <div className="rounded-xl border border-slate-200 bg-white transition-[border-color,box-shadow] duration-200 ease-out-suave hover:border-slate-300 hover:shadow-sm">
+                <button
+                    type="button"
+                    onClick={() => setAbierta((v) => !v)}
+                    aria-expanded={abierta}
+                    aria-controls={idDetalle}
+                    className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left transition-colors duration-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ufps/15"
+                >
                     <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-slate-900">{evaluacion.subrubrica_nombre}</p>
                         <p className="text-xs text-slate-600">Registrada el {formatoFecha(evaluacion.creado)}</p>
@@ -23,11 +33,11 @@ function FilaEvaluacion({ evaluacion }) {
                         {formatoNota(evaluacion.nota_final)} / {NOTA_MAXIMA}
                     </span>
                     <ChevronDown
-                        className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
+                        className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-300 ease-out-suave motion-reduce:transition-none ${abierta ? "rotate-180" : ""}`}
                         aria-hidden="true"
                     />
-                </summary>
-                <div className="space-y-3 border-t border-slate-100 px-4 py-3">
+                </button>
+                <Colapsable abierto={abierta} id={idDetalle} className="space-y-3 border-t border-slate-100 px-4 py-3">
                     <ul className="divide-y divide-slate-100 rounded-lg border border-slate-100 bg-superficie-alta">
                         {evaluacion.notas.map((nota) => (
                             <li key={nota.criterio} className="space-y-0.5 px-3 py-2">
@@ -51,8 +61,8 @@ function FilaEvaluacion({ evaluacion }) {
                             </p>
                         </div>
                     )}
-                </div>
-            </details>
+                </Colapsable>
+            </div>
         </li>
     )
 }
