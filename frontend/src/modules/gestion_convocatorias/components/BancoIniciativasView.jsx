@@ -11,6 +11,7 @@ import {
   GraduationCap,
   ClipboardCheck,
   History,
+  Route,
   SlidersHorizontal,
 } from "lucide-react";
 import {
@@ -41,9 +42,12 @@ import MentoresPanel from "../../gestion_acompaniamiento/components/MentoresPane
 import TutorPanel from "../../gestion_acompaniamiento/components/TutorPanel";
 import LineaTiempoPanel from "../../gestion_emprendimiento_2/components/LineaTiempoPanel";
 import EvaluadorPanel from "../../gestion_acompaniamiento/components/EvaluadorPanel";
+import TrayectoriaPeriodosPanel from "../../gestion_emprendimiento_2/components/TrayectoriaPeriodosPanel";
 
 // Roles que pueden consultar la línea de tiempo evolutiva (el backend responde 403 a los demás)
 const ROLES_LINEA_TIEMPO = ["coordinador", "direccion_del_programa", "direccion"];
+// HU-22: la trayectoria por periodos es para acreditación: solo Dirección del Programa y admin
+const ROLES_TRAYECTORIA = ["direccion_del_programa", "direccion", "admin"];
 
 const ESTADOS_APROBADOS = ["aprobada", "aprobado", "aceptada", "aceptado"];
 
@@ -63,6 +67,7 @@ export default function BancoIniciativasView({ titulo = "Banco de Iniciativas y 
   const rolNormalizado = (rolActivo || "").trim().toLowerCase();
   const esCoordinador = rolNormalizado === "coordinador";
   const veLineaTiempo = ROLES_LINEA_TIEMPO.includes(rolNormalizado);
+  const veTrayectoria = ROLES_TRAYECTORIA.includes(rolNormalizado);
   const [iniciativas, setIniciativas] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
@@ -80,6 +85,8 @@ export default function BancoIniciativasView({ titulo = "Banco de Iniciativas y 
   const [iniciativaTutor, setIniciativaTutor] = useState(null);
   // HU-08: línea de tiempo evolutiva de la iniciativa
   const [iniciativaLineaTiempo, setIniciativaLineaTiempo] = useState(null);
+  // HU-22: trayectoria por periodos académicos (se consulta por la iniciativa: funciona aunque no tenga proyecto)
+  const [iniciativaTrayectoria, setIniciativaTrayectoria] = useState(null);
   // Panel del evaluador del proyecto
   const [iniciativaEvaluador, setIniciativaEvaluador] = useState(null);
 
@@ -222,6 +229,19 @@ export default function BancoIniciativasView({ titulo = "Banco de Iniciativas y 
     );
   }
 
+  if (iniciativaTrayectoria) {
+    return (
+      <TrayectoriaPeriodosPanel
+        key={iniciativaTrayectoria.id_iniciativa}
+        idIniciativa={iniciativaTrayectoria.id_iniciativa}
+        nombre={iniciativaTrayectoria.iniciativa?.titulo || iniciativaTrayectoria.nombre}
+        seccion={`Trayectoria por periodos${iniciativaTrayectoria.radicado ? ` · ${iniciativaTrayectoria.radicado}` : ""}`}
+        textoVolver="Volver al banco de iniciativas"
+        onClose={() => setIniciativaTrayectoria(null)}
+      />
+    );
+  }
+
   return (
     <div className="w-full space-y-6">
       {/* ENCABEZADO (sin él, Actualizar pasa a la barra de filtros) */}
@@ -358,6 +378,13 @@ export default function BancoIniciativasView({ titulo = "Banco de Iniciativas y 
                             detalle: "Evolución cronológica de la iniciativa",
                             icono: History,
                             onClick: () => setIniciativaLineaTiempo(item),
+                          },
+                          veTrayectoria && {
+                            id: "trayectoria",
+                            label: "Trayectoria por periodos",
+                            detalle: "Versiones y cambios en cada periodo académico",
+                            icono: Route,
+                            onClick: () => setIniciativaTrayectoria(item),
                           },
                         ],
                       },

@@ -328,8 +328,18 @@ export default function LineaTiempoPanel({
   );
 }
 
-// Vista de página completa: sube al inicio, enfoca el título y permite volver con Escape
-function VistaPagina({ nombre, seccion, textoVolver, onVolver, anuncio, children }) {
+// Vista de página completa: sube al inicio, enfoca el título y permite volver con Escape.
+// También la usa la trayectoria por periodos (HU-22) con enTarjeta={false}, porque arma sus propias tarjetas.
+export function VistaPagina({
+  nombre,
+  seccion,
+  textoVolver,
+  onVolver,
+  anuncio,
+  descripcion = "Evolución cronológica del proyecto: postulación, creación, tutoría, hitos del plan de trabajo y evaluaciones.",
+  enTarjeta = true,
+  children,
+}) {
   const inicioRef = useRef(null);
 
   useEffect(() => {
@@ -354,7 +364,7 @@ function VistaPagina({ nombre, seccion, textoVolver, onVolver, anuncio, children
       <EncabezadoPagina
         seccion={seccion}
         titulo={<span tabIndex={-1} className="outline-none">{nombre || "Iniciativa"}</span>}
-        descripcion="Evolución cronológica del proyecto: postulación, creación, tutoría, hitos del plan de trabajo y evaluaciones."
+        descripcion={descripcion}
         acciones={
           <button type="button" onClick={onVolver} className={BOTON_SECUNDARIO}>
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -365,7 +375,7 @@ function VistaPagina({ nombre, seccion, textoVolver, onVolver, anuncio, children
       <p className="sr-only" aria-live="polite">
         {anuncio}
       </p>
-      <Tarjeta>{children}</Tarjeta>
+      {enTarjeta ? <Tarjeta>{children}</Tarjeta> : children}
     </div>
   );
 }
