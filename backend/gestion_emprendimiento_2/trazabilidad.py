@@ -1,4 +1,4 @@
-lis"""HU-22: periodos por los que pasa cada proyecto y bitácora de cambios de la iniciativa."""
+"""HU-22: periodos por los que pasa cada proyecto y bitácora de cambios de la iniciativa."""
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
