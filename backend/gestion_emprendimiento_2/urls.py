@@ -17,6 +17,7 @@ from .views import (
     AsignarTutorView,
     LineaTiempoProyectoView,
     LineaTiempoIniciativaView,
+    TrayectoriaPeriodosView,
 )
 
 urlpatterns = [
@@ -40,6 +41,9 @@ urlpatterns = [
     # HU-08: Línea de Tiempo Evolutiva (GENNOVA-77 / GENNOVA-78)
     path('proyectos/<int:id_proyecto>/linea-tiempo/', LineaTiempoProyectoView.as_view(), name='proyecto_linea_tiempo'),
     path('iniciativas/<int:id_iniciativa>/linea-tiempo/', LineaTiempoIniciativaView.as_view(), name='iniciativa_linea_tiempo'),
+    # HU-22: Trayectoria por periodos académicos
+    path('proyectos/<int:id_proyecto>/trayectoria/', TrayectoriaPeriodosView.as_view(), name='proyecto_trayectoria'),
+    path('iniciativas/<int:id_iniciativa>/trayectoria/', TrayectoriaPeriodosView.as_view(), name='iniciativa_trayectoria'),
 ]
 
 # HU-20: Planes de trabajo (uno por hito) y sus actividades

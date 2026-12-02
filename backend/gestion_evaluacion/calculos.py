@@ -6,6 +6,7 @@ CERO = Decimal("0")
 CINCO = Decimal("5")
 CIEN = Decimal("100")
 CENTESIMA = Decimal("0.01")
+NOTA_APROBATORIA = Decimal("3.0")
 
 
 def redondear(valor):
@@ -42,8 +43,8 @@ def nota_hito_promedio(proyecto, subrubrica):
 def nota_global(proyecto):
     """
     Suma de (nota_hito_promedio × ponderación del hito) / 100 sobre los hitos de la rúbrica
-    del tipo del proyecto. Si faltan hitos por evaluar, divide por la suma de las
-    ponderaciones de los evaluados en lugar de 100 y marca parcial=True.
+    del tipo del proyecto. Un hito sin evaluar cuenta como 0 y marca parcial=True.
+    Sin ningún hito evaluado la nota es None.
     """
     hitos = SubRubrica.objects.filter(
         rubrica__tipo_iniciativa=proyecto.iniciativa.tipo
@@ -51,12 +52,10 @@ def nota_global(proyecto):
 
     detalle = []
     acumulado = CERO
-    suma_evaluados = CERO
     for hito in hitos:
         nota = nota_hito_promedio(proyecto, hito)
         if nota is not None:
             acumulado += nota * hito.ponderacion
-            suma_evaluados += hito.ponderacion
         detalle.append({
             "numero_hito": hito.numero_hito,
             "nombre": hito.nombre,
@@ -67,11 +66,16 @@ def nota_global(proyecto):
 
     hitos_evaluados = sum(1 for h in detalle if h["evaluado"])
     parcial = hitos_evaluados < len(detalle)
-    divisor = suma_evaluados if parcial else CIEN
     return {
-        "nota_global": redondear(acumulado / divisor) if hitos_evaluados and divisor else None,
+        "nota_global": redondear(acumulado / CIEN) if hitos_evaluados else None,
         "parcial": parcial,
         "hitos_evaluados": hitos_evaluados,
         "hitos_totales": len(detalle),
         "hitos": detalle,
     }
+
+
+def esta_aprobado(resultado):
+    """Con el resultado de nota_global: todos los hitos evaluados y nota aprobatoria."""
+    nota = resultado["nota_global"]
+    return not resultado["parcial"] and nota is not None and nota >= NOTA_APROBATORIA

@@ -1041,11 +1041,11 @@ class CalculosTests(EvaluacionBaseTests):
         self.assertTrue(resultado["parcial"])
         self.assertEqual((resultado["hitos_evaluados"], resultado["hitos_totales"]), (0, 2))
 
-    def test_nota_global_parcial_renormaliza_con_un_hito_evaluado(self):
+    def test_nota_global_cuenta_como_cero_el_hito_sin_evaluar(self):
         self.evaluar("evaluador", self.cuerpo())
         resultado = nota_global(self.proyecto)
         self.assertTrue(resultado["parcial"])
-        self.assertEqual(resultado["nota_global"], Decimal("3.85"))  # 3.85 × 60 / 60
+        self.assertEqual(resultado["nota_global"], Decimal("2.31"))  # 3.85 × 60 % + 0 × 40 %
         self.assertEqual((resultado["hitos_evaluados"], resultado["hitos_totales"]), (1, 2))
         self.assertEqual(resultado["hitos"], [
             {"numero_hito": 1, "nombre": "Hito 1", "ponderacion": Decimal("60.00"),
@@ -1081,7 +1081,7 @@ class ResultadosProyectoTests(EvaluacionBaseTests):
             self.como(clave)
             res = self.client.get(self.url())
             self.assertEqual(res.status_code, status.HTTP_200_OK, clave)
-            self.assertEqual(res.data["nota_global"], Decimal("3.85"))
+            self.assertEqual(res.data["nota_global"], Decimal("2.31"))
             self.assertTrue(res.data["parcial"])
 
     def test_proyecto_inexistente_da_404(self):

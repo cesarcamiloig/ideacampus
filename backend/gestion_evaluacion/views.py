@@ -183,7 +183,7 @@ class ProyectoMadurezView(APIView):
 
     def post(self, request, id_proyecto):
         proyecto = self._obtener_proyecto(id_proyecto)
-        if not proyecto:
+        if not proyecto or proyecto.estado == Proyecto.Estado.CANCELADO:
             return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
 
         rol_activo = getattr(request.user, "rol_activo", None)

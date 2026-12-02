@@ -30,6 +30,8 @@ def puede_subir_evidencia(usuario, proyecto):
     - está incluido en el equipo del proyecto (los miembros, incluido el líder,
       son Estudiante con ese equipo asignado).
     """
+    if proyecto.estado == Proyecto.Estado.CANCELADO:
+        return False
     iniciativa = proyecto.iniciativa
     if iniciativa.usuario_id == usuario.pk and iniciativa.estado in ESTADOS_APROBADOS:
         return True
@@ -53,6 +55,8 @@ def puede_gestionar_evidencia(usuario, evidencia):
     Editar o eliminar una evidencia: el líder del equipo puede con todas las del
     proyecto; los demás integrantes solo con las que subieron ellos.
     """
+    if evidencia.proyecto.estado == Proyecto.Estado.CANCELADO:
+        return False
     return evidencia.usuario_id == usuario.pk or es_lider_del_proyecto(usuario, evidencia.proyecto)
 
 
