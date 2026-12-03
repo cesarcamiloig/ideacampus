@@ -25,3 +25,16 @@ export async function registrarAvance(datos) {
 export async function revisarAvance(idRegistro, datos) {
   return apiClient.post(`/registros-avance/${idRegistro}/retroalimentar/`, datos);
 }
+
+// Actividades a las que les falta registrar el avance, por proyecto del usuario (estudiante o tutor):
+// { total, proyectos: [{ id, nombre, pendientes }] }. Lo usa el menú para mostrar el aviso.
+export async function getPendientesAvance() {
+  return apiClient.get("/registros-avance/pendientes/");
+}
+
+// Evento que avisa al menú que cambió el avance (se registró un avance o se actualizó una evidencia)
+export const EVENTO_AVANCE_ACTUALIZADO = "gennova:avance-actualizado";
+
+export function avisarAvanceActualizado() {
+  window.dispatchEvent(new Event(EVENTO_AVANCE_ACTUALIZADO));
+}

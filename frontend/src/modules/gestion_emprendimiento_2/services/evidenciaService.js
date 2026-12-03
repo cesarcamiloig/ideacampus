@@ -40,3 +40,9 @@ export async function getEvidenciasDeProyecto(idProyecto) {
   const data = await apiClient.get(`/evidencias/?proyecto=${encodeURIComponent(idProyecto)}`);
   return Array.isArray(data) ? data : data?.results || [];
 }
+
+// Actualiza una evidencia (PATCH multipart): titulo, descripcion, tipo y, si se envían, "archivos"
+// y "enlaces" REEMPLAZAN todos los adjuntos anteriores. Solo el líder del equipo o quien la subió.
+export async function actualizarEvidencia(idEvidencia, formData) {
+  return apiClient.patch(`/evidencias/${idEvidencia}/`, formData);
+}

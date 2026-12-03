@@ -612,6 +612,104 @@ class TrayectoriaAvanceTests(RegistroAvanceBaseTests):
         self.assertEqual(res.data["rol"], "estudiante")
 
 
+class ActividadesSinRegistroTests(RegistroAvanceBaseTests):
+    """Actividades del plan a las que les falta registrar el avance (aviso del menú y de la etapa)."""
+
+    def setUp(self):
+        super().setUp()
+        self.proyecto = self.iniciativa_sin_equipo.proyecto
+        self.plan, _ = PlanTrabajo.objects.get_or_create(proyecto=self.proyecto, hito=self.hito)
+        hoy = timezone.localdate()
+
+        def actividad(nombre, fin, **extra):
+            return Actividad.objects.create(
+                plan_trabajo=self.plan, responsable=self.titular, creado_por=self.titular,
+                nombre=nombre, fecha_fin=fin, **extra)
+
+        self.a_tiempo = actividad("Aún a tiempo", hoy + timedelta(days=10))
+        self.vencida = actividad("Vencida sin evidencia", hoy - timedelta(days=2))
+        self.con_evidencia = actividad("Con evidencia sin registrar", hoy + timedelta(days=3))
+        self.registrada = actividad("Ya registrada", hoy + timedelta(days=3))
+        Evidencia.objects.create(proyecto=self.proyecto, usuario=self.titular, etapa=self.hito,
+                                 actividad=self.con_evidencia, titulo="E1", tipo="enlace")
+        evidencia = Evidencia.objects.create(proyecto=self.proyecto, usuario=self.titular, etapa=self.hito,
+                                             actividad=self.registrada, titulo="E2", tipo="enlace")
+        self.autenticar(self.titular)
+        res = self.client.post(self.URL_AVANCE, {
+            "proyecto": self.proyecto.pk, "etapa": self.hito.pk, "evidencias": [evidencia.pk],
+            "descripcion_avance": "Listo.",
+        }, format="json")
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+
+    def test_la_trayectoria_marca_las_actividades_que_faltan_por_registrar(self):
+        self.autenticar(self.titular)
+        res = self.client.get(f"{self.URL_AVANCE}trayectoria/", {"proyecto": self.proyecto.pk})
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        actividades = {a["nombre"]: a for a in res.data["etapas"][0]["actividades"]}
+        self.assertFalse(actividades["Aún a tiempo"]["falta_registro"])
+        self.assertTrue(actividades["Vencida sin evidencia"]["falta_registro"])
+        self.assertFalse(actividades["Vencida sin evidencia"]["tiene_evidencia"])
+        self.assertTrue(actividades["Con evidencia sin registrar"]["falta_registro"])
+        self.assertTrue(actividades["Con evidencia sin registrar"]["tiene_evidencia"])
+        self.assertFalse(actividades["Ya registrada"]["falta_registro"])
+        self.assertTrue(actividades["Ya registrada"]["con_registro"])
+
+    def test_pendientes_cuenta_por_proyecto_y_un_ajeno_no_ve_nada(self):
+        self.autenticar(self.titular)
+        res = self.client.get(f"{self.URL_AVANCE}pendientes/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        por_proyecto = {p["id"]: p["pendientes"] for p in res.data["proyectos"]}
+        self.assertEqual(por_proyecto[self.proyecto.pk], 2)
+        self.assertEqual(res.data["total"], sum(por_proyecto.values()))
+
+        self.autenticar(self.ajeno)
+        res = self.client.get(f"{self.URL_AVANCE}pendientes/")
+        self.assertEqual(res.data, {"total": 0, "proyectos": []})
+
+
+class EvidenciaActualizadaTrasObservacionesTests(RegistroAvanceBaseTests):
+    """Al actualizar la evidencia de un avance con observaciones, se avisa al tutor."""
+
+    def setUp(self):
+        super().setUp()
+        from gestion_acompaniamiento.models import Tutor
+
+        self.proyecto = self.iniciativa_sin_equipo.proyecto
+        self.proyecto.tutor = Tutor.objects.create(usuario=self.tutor)
+        self.proyecto.save(update_fields=["tutor"])
+        res = self.subir(self.titular, self.iniciativa_sin_equipo)
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.evidencia_id = res.data["id"]
+        self.autenticar(self.titular)
+        res = self.client.post(self.URL_AVANCE, {
+            "proyecto": self.proyecto.pk, "etapa": self.hito.pk, "evidencias": [self.evidencia_id],
+            "descripcion_avance": "Primer avance.",
+        }, format="json")
+        self.registro_id = res.data["id"]
+
+    def actualizar(self):
+        self.autenticar(self.titular)
+        return self.client.patch(f"{self.URL}{self.evidencia_id}/",
+                                 {"enlaces": ["https://example.com/corregido"]}, format="multipart")
+
+    def alertas_del_tutor(self):
+        from gestion_convocatorias.models import AlertaRol
+        return AlertaRol.objects.filter(usuario=self.tutor, rol_destinatario="tutor")
+
+    def test_con_observaciones_se_avisa_al_tutor(self):
+        self.autenticar(self.tutor, "tutor")
+        self.client.post(f"{self.URL_AVANCE}{self.registro_id}/retroalimentar/",
+                         {"recomendaciones": "", "errores": "Falta el diagrama."}, format="json")
+        res = self.actualizar()
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertEqual(self.alertas_del_tutor().count(), 1)
+        self.assertEqual(self.alertas_del_tutor().first().modulo_destino, "avance")
+
+    def test_sin_observaciones_no_se_avisa(self):
+        self.assertEqual(self.actualizar().status_code, status.HTTP_200_OK)
+        self.assertEqual(self.alertas_del_tutor().count(), 0)
+
+
 class RetroalimentacionAvanceTests(RegistroAvanceBaseTests):
 
     def setUp(self):

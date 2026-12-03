@@ -13,6 +13,7 @@ import {
     Bell,
     Check,
     FileUp,
+    TriangleAlert,
     FolderKanban,
     Globe,
     Menu,
@@ -24,6 +25,10 @@ import { Colapsable } from "../../../../components/ui"
 import { NotificacionesModal } from "../../../gestion_convocatorias/components/NotificacionesModal"
 import { getResumenNotificaciones } from "../../../gestion_convocatorias/services/convocatoriaService"
 import { getResumenAlertas } from "../../../gestion_convocatorias/services/alertaService"
+import {
+    EVENTO_AVANCE_ACTUALIZADO,
+    getPendientesAvance,
+} from "../../../gestion_emprendimiento_2/services/registroAvanceService"
 
 const CLAVE_MENU_OCULTO = "gennova:menu-lateral-oculto"
 
@@ -133,6 +138,40 @@ export default function MainLayout({
         }
     }, [usuario, fetchResumenNotificaciones])
 
+    // Actividades a las que les falta registrar el avance: aviso en "Avance por Etapas" (estudiante)
+    const [pendientesAvance, setPendientesAvance] = useState(0)
+    const esEstudiante = activeRole === "estudiante"
+
+    const fetchPendientesAvance = useCallback(async () => {
+        try {
+            const data = await getPendientesAvance()
+            setPendientesAvance(typeof data?.total === "number" ? data.total : 0)
+        } catch {
+            setPendientesAvance(0)
+        }
+    }, [])
+
+    useEffect(() => {
+        if (!usuario || !esEstudiante) return undefined
+        fetchPendientesAvance()
+        const timer = setInterval(fetchPendientesAvance, 60000)
+        window.addEventListener(EVENTO_AVANCE_ACTUALIZADO, fetchPendientesAvance)
+        return () => {
+            clearInterval(timer)
+            window.removeEventListener(EVENTO_AVANCE_ACTUALIZADO, fetchPendientesAvance)
+        }
+    }, [usuario, esEstudiante, fetchPendientesAvance])
+
+    // Aviso por ítem del menú: { mensaje, cantidad }
+    const avisoDe = (id) =>
+        // Solo el estudiante ve el aviso (si cambia de rol, el contador anterior se ignora)
+        id === "avance" && esEstudiante && pendientesAvance > 0
+            ? {
+                  cantidad: pendientesAvance,
+                  mensaje: `${pendientesAvance} ${pendientesAvance === 1 ? "actividad sin" : "actividades sin"} registro de avance`,
+              }
+            : null
+
     const userName = (typeof usuario?.nombre === "string" && usuario.nombre) || "Usuario Institucional"
     const userEmail = (typeof usuario?.correo === "string" && usuario.correo) || ""
     const initials =
@@ -157,7 +196,6 @@ export default function MainLayout({
         tutor: [
             { id: "tutorias", label: "Mis Iniciativas Asignadas", icon: BookOpen },
             { id: "avance", label: "Avance de Proyectos", icon: ClipboardCheck },
-            { id: "propiedad-intelectual", label: "Propiedad Intelectual", icon: ShieldCheck },
             { id: "acompanamiento", label: "Registro de Tutorías", icon: Users },
             { id: "perfil", label: "Mi Perfil Académico", icon: Award },
             { id: "alertas", label: "Centro de Alertas", icon: Bell },
@@ -177,7 +215,6 @@ export default function MainLayout({
             { id: "iniciativas", label: "Proyectos", icon: FolderKanban },
             { id: "catalogo", label: "Catálogo e Informes", icon: Globe },
             { id: "propiedad-intelectual", label: "Propiedad Intelectual", icon: ShieldCheck },
-            { id: "reportes", label: "Métricas e Impacto", icon: Award },
             { id: "alertas", label: "Centro de Alertas", icon: Bell },
         ],
         estudiante: [
@@ -301,9 +338,24 @@ export default function MainLayout({
         }
     }
 
+    function IconoAviso({ aviso }) {
+        if (!aviso) return null
+        return (
+            <span
+                className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-ufps px-1.5 py-0.5 text-[10px] font-bold leading-none text-white animate-confirmar motion-reduce:animate-desvanecer"
+                title={aviso.mensaje}
+            >
+                <TriangleAlert className="h-3 w-3" aria-hidden="true" />
+                {aviso.cantidad}
+                <span className="sr-only">: {aviso.mensaje}</span>
+            </span>
+        )
+    }
+
     function renderItemMenu(item, esHijo = false) {
         const Icon = item.icon
         const isActive = item.id === activeModule
+        const aviso = avisoDe(item.id)
 
         return (
             <div key={item.id} className="relative flex items-center">
@@ -325,6 +377,7 @@ export default function MainLayout({
                             }`}
                     />
                     <span className="leading-tight transition-transform duration-200 ease-out-suave group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:transform-none">{item.label}</span>
+                    <IconoAviso aviso={aviso} />
                 </button>
             </div>
         )
@@ -335,6 +388,8 @@ export default function MainLayout({
         const abierto = !!gruposAbiertos[grupo.id]
         const contieneActivo = grupo.children.some((hijo) => hijo.id === activeModule)
         const idSubmenu = `submenu-${grupo.id}`
+        // Plegado, el grupo muestra el aviso de sus ítems para que no se pierda
+        const avisoHijo = grupo.children.map((hijo) => avisoDe(hijo.id)).find(Boolean)
 
         return (
             <div key={grupo.id}>
@@ -351,6 +406,12 @@ export default function MainLayout({
                         className={`h-5 w-5 shrink-0 transition-[transform,color] duration-200 ease-out-suave group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:transform-none ${contieneActivo ? "text-ufps" : "text-slate-400 group-hover:text-ufps"}`}
                     />
                     <span className="flex-1 leading-tight">{grupo.label}</span>
+                    {!abierto && avisoHijo && (
+                        <span className="inline-flex shrink-0 text-ufps animate-confirmar motion-reduce:animate-desvanecer" title={avisoHijo.mensaje}>
+                            <TriangleAlert className="h-4 w-4" aria-hidden="true" />
+                            <span className="sr-only">{avisoHijo.mensaje}</span>
+                        </span>
+                    )}
                     <ChevronDown
                         className={`h-4 w-4 text-slate-400 transition-transform duration-300 ease-out-suave motion-reduce:transition-none ${abierto ? "rotate-180" : ""}`}
                     />

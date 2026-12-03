@@ -1401,7 +1401,7 @@ class EmprendimientosMadurezMaximaTests(APITestCase):
     2. Que excluye correctamente los que están en niveles inferiores (M0-M8) o sin madurez registrada.
     3. Que maneja correctamente lista vacía (200 OK con []).
     4. Que valida el control de acceso: 401 a anónimos y 403 a roles no autorizados (estudiante, mentor).
-    5. Que permite el acceso exitoso a roles autorizados (coordinador, tutor, dirección, admin).
+    5. Que permite el acceso exitoso a roles autorizados (coordinador, dirección, admin) y no al tutor.
     """
 
     def setUp(self):
@@ -1713,15 +1713,15 @@ class EmprendimientosMadurezMaximaTests(APITestCase):
 
     def test_roles_autorizados_200_ok(self):
         """
-        HU-13: Valida que los roles autorizados (Tutor, Dirección del Programa, Administrador, Coordinador)
-        puedan consultar exitosamente el listado con código 200 OK.
+        HU-13: Valida que los roles autorizados (Dirección del Programa, Administrador, Coordinador)
+        puedan consultar exitosamente el listado con código 200 OK. El tutor ya no tiene acceso.
         """
         url = "/api/emprendimientos/madurez-maxima/"
 
-        # 1. Acceso de Tutor
+        # 1. El tutor no consulta Propiedad Intelectual
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_tutor}")
         res_tutor = self.client.get(url)
-        self.assertEqual(res_tutor.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_tutor.status_code, status.HTTP_403_FORBIDDEN)
 
         # 2. Acceso de Dirección del Programa
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_direccion}")

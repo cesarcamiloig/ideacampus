@@ -32,7 +32,8 @@ import CatalogoInformesPage from "../../gestion_catalogo/pages/CatalogoInformesP
 import { BOTON_PRIMARIO, CabeceraTarjeta, Cargando, Tarjeta } from "../../../components/ui";
 
 // Roles que pueden consultar las iniciativas en nivel máximo de madurez (HU-13)
-const ROLES_PROPIEDAD_INTELECTUAL = ["admin", "coordinador", "direccion_del_programa", "direccion", "tutor"];
+// El tutor no consulta Propiedad Intelectual
+const ROLES_PROPIEDAD_INTELECTUAL = ["admin", "coordinador", "direccion_del_programa", "direccion"];
 
 export const ROLE_CONFIG = {
   estudiante: {
@@ -110,13 +111,6 @@ export const ROLE_CONFIG = {
         desc: "Informes exportables de las iniciativas y catálogo público de las iniciativas autorizadas.",
         details: "Difusión de resultados del programa de emprendimiento.",
         actionLabel: "Generar informe",
-      },
-      reportes: {
-        title: "Métricas e Impacto",
-        desc: "Generación de indicadores longitudinales y reportes estadísticos para procesos de acreditación.",
-        details:
-          "Consolidados de participación, tasa de avance tecnológico e impacto por cohorte.",
-        actionLabel: "Ver estadísticas",
       },
     },
   },

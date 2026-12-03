@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Globe } from "lucide-react";
 import { authenticateWithGoogle } from "../services/authService";
 
-// Trazos decorativos del fondo (gris tenue, sin relleno)
-const TRAZO = "pointer-events-none absolute fill-none stroke-slate-400 [stroke-linecap:round] [stroke-linejoin:round]";
-
-const LOGO_UFPS_URL =
-  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRLYRDeAyduSAIcGYXU8zMh8ydMIRvGXAL5zj9GN-qG_SU9Be1tSneByVo&s=10";
+// Logo institucional servido por la propia app (antes venía de un enlace externo de Google Imágenes)
+const LOGO_UFPS_URL = "/ufps-logo.png";
 
 const DEFAULT_GOOGLE_CLIENT_ID = "260735986909-fu7gptlsfojfho3kmaj212djjf8k6p60.apps.googleusercontent.com";
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || DEFAULT_GOOGLE_CLIENT_ID;
@@ -24,81 +21,48 @@ function InstitutionIcon() {
   );
 }
 
-function BgLeft() {
+// Fondo real del campus: foto horizontal en escritorio y vertical en celular, con un velo
+// semitransparente para que el formulario se lea bien. WebP con respaldo en JPG.
+function FondoCampus() {
   return (
-    <svg
-      className={`${TRAZO} -left-16 top-1/2 w-44 -translate-y-1/2 opacity-[0.08] [stroke-width:1.2] sm:left-[2%] sm:w-[clamp(180px,18vw,340px)] sm:opacity-[0.13]`}
-      viewBox="0 0 380 500"
-      aria-hidden="true"
-    >
-      <circle cx="60" cy="80" r="7" /><circle cx="160" cy="60" r="5" />
-      <circle cx="280" cy="100" r="8" /><circle cx="340" cy="200" r="6" />
-      <circle cx="80" cy="230" r="5" /><circle cx="200" cy="300" r="9" />
-      <circle cx="310" cy="370" r="6" /><circle cx="55" cy="420" r="7" />
-      <circle cx="160" cy="460" r="5" /><circle cx="260" cy="440" r="7" />
-      <path d="M60 80 160 60M160 60 280 100M280 100 340 200M340 200 200 300M200 300 310 370M80 230 200 300M55 420 160 460M160 460 260 440M200 300 160 460" />
-      <rect x="118" y="118" width="44" height="44" rx="3" />
-      <path d="M129 108v-9m11 9v-9m11 9v-9M129 172v9m11-9v9m11-9v9M108 129h-9m9 11h-9m9 11h-9M172 129h9m-9 11h9m-9 11h9" />
-      <rect x="245" y="245" width="36" height="36" rx="3" />
-      <path d="M254 235v-8m12 8v-8M254 291v8m12-8v8M235 254h-8m8 12h-8M291 254h8m-8 12h8" />
-    </svg>
-  );
-}
-
-function BgRight() {
-  return (
-    <svg
-      className={`${TRAZO} -right-16 top-1/2 w-44 -translate-y-1/2 opacity-[0.08] [stroke-width:1.2] sm:right-[2%] sm:w-[clamp(180px,18vw,340px)] sm:opacity-[0.13]`}
-      viewBox="0 0 380 500"
-      aria-hidden="true"
-    >
-      <path d="M90 380h200M100 380V240h20v-30h120v30h20v140M130 380v-60h40v60M210 380v-60h40v60M160 210V170M190 210V170M220 210V170M150 170h80M160 240h60v40h-60zM190 210v-40" />
-      <circle cx="190" cy="120" r="16" />
-      <path d="M186 120h8M190 116v8" />
-      <circle cx="60" cy="100" r="6" /><circle cx="320" cy="130" r="5" />
-      <circle cx="50" cy="280" r="7" /><circle cx="330" cy="280" r="6" />
-      <circle cx="80" cy="430" r="5" /><circle cx="300" cy="430" r="5" />
-      <path d="M60 100 100 240M320 130 280 240M50 280 100 380M330 280 280 380" />
-    </svg>
-  );
-}
-
-function BgAccentTR() {
-  return (
-    <svg
-      className={`${TRAZO} right-[21%] top-[3%] hidden w-[clamp(80px,9vw,150px)] opacity-[0.09] [stroke-width:1.1] sm:block`}
-      viewBox="0 0 160 160"
-      aria-hidden="true"
-    >
-      <circle cx="30" cy="120" r="5" /><circle cx="90" cy="40" r="7" /><circle cx="140" cy="100" r="5" />
-      <path d="M30 120 90 40 140 100" />
-      <rect x="72" y="22" width="36" height="36" rx="3" />
-      <path d="M80 12v-8m16 8v-8M80 68v8m16-8v8M62 30h-8m8 16h-8M118 30h8m-8 16h8" />
-    </svg>
-  );
-}
-
-function BgAccentBL() {
-  return (
-    <svg
-      className={`${TRAZO} bottom-[5%] left-[21%] hidden w-[clamp(80px,9vw,150px)] opacity-[0.09] [stroke-width:1.1] sm:block`}
-      viewBox="0 0 160 160"
-      aria-hidden="true"
-    >
-      <circle cx="130" cy="40" r="5" /><circle cx="70" cy="120" r="7" /><circle cx="20" cy="60" r="5" />
-      <path d="M130 40 70 120 20 60" />
-      <path d="M40 100h80M55 88h50M67 78h26M80 78V54" />
-      <circle cx="80" cy="44" r="10" />
-      <path d="M77 44h6M80 41v6" />
-    </svg>
+    <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+      <picture>
+        <source media="(max-width: 767px)" srcSet="/fondos/login-movil.webp" type="image/webp" />
+        <source media="(max-width: 767px)" srcSet="/fondos/login-movil.jpg" />
+        <source srcSet="/fondos/login-escritorio.webp" type="image/webp" />
+        <img
+          src="/fondos/login-escritorio.jpg"
+          alt=""
+          className="h-full w-full scale-105 object-cover object-center animate-desvanecer"
+          fetchPriority="high"
+          decoding="async"
+        />
+      </picture>
+      {/* Velo: oscurece y desatura un poco la foto para que el formulario resalte */}
+      <div className="absolute inset-0 bg-slate-950/45 backdrop-blur-[2px]" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_55%_at_50%_48%,rgba(15,23,42,0.05)_0%,rgba(15,23,42,0.55)_100%)]" />
+    </div>
   );
 }
 
 function LoginCard({ status, errorMessage, googleButtonRef, rolSeleccionado, setRolSeleccionado, onVerCatalogo }) {
+  const conectando = status === "loading";
   return (
+    // El marco de 3px es el carril del anillo de carga: mientras se conecta, un destello blanco
+    // gira alrededor del formulario (en vez del texto "Conectando...")
+    <div className="relative z-10 overflow-hidden rounded-[1.2rem] p-[3px] shadow-[0_32px_80px_rgba(2,6,23,0.45)]">
+      {conectando && (
+        <span
+          className="absolute left-1/2 top-1/2 aspect-square w-[200%] -translate-x-1/2 -translate-y-1/2 animate-[spin_1.1s_linear_infinite] bg-[conic-gradient(from_0deg,transparent_0deg,transparent_230deg,rgba(255,255,255,0.35)_290deg,#ffffff_350deg,transparent_360deg)] motion-reduce:animate-none motion-reduce:bg-white/70"
+          aria-hidden="true"
+        />
+      )}
     <main
-      className="relative z-10 flex w-[min(88vw,366px)] flex-col items-center rounded-2xl border border-white/20 bg-ufps px-6 pb-6 pt-7 text-white shadow-[0_28px_64px_rgba(31,41,55,0.16),0_6px_18px_rgba(200,30,30,0.14),inset_0_1px_0_rgba(255,255,255,0.18)] sm:w-[430px] sm:px-11 sm:pb-7 sm:pt-9"
+      className={`relative flex w-[min(88vw,366px)] flex-col items-center rounded-2xl border border-white/20 bg-ufps/95 px-6 pb-6 pt-7 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-sm transition-opacity duration-300 sm:w-[430px] sm:px-11 sm:pb-7 sm:pt-9 ${
+        conectando ? "[&>*:not(header)]:opacity-60" : ""
+      }`}
       aria-labelledby="gennova-title"
+      aria-busy={conectando}
     >
       <header className="flex flex-col items-center text-center">
         <img
@@ -121,7 +85,8 @@ function LoginCard({ status, errorMessage, googleButtonRef, rolSeleccionado, set
 
       <div className="relative mt-6 w-full max-w-[340px]">
         <select
-          className="h-[50px] w-full cursor-pointer appearance-none rounded-xl border border-white/90 bg-white pl-4 pr-11 text-sm text-slate-800 shadow-[0_4px_14px_rgba(114,27,34,0.12)] transition-shadow duration-150 hover:shadow-[0_6px_18px_rgba(114,27,34,0.2)] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-white/70"
+          disabled={conectando}
+          className="h-[50px] disabled:cursor-wait w-full cursor-pointer appearance-none rounded-xl border border-white/90 bg-white pl-4 pr-11 text-sm text-slate-800 shadow-[0_4px_14px_rgba(114,27,34,0.12)] transition-shadow duration-150 hover:shadow-[0_6px_18px_rgba(114,27,34,0.2)] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-white/70"
           aria-label="Selecciona un rol para iniciar sesión"
           value={rolSeleccionado}
           onChange={(e) => setRolSeleccionado(e.target.value)}
@@ -143,7 +108,9 @@ function LoginCard({ status, errorMessage, googleButtonRef, rolSeleccionado, set
 
       <div ref={googleButtonRef} className="mt-6 flex justify-center" />
 
-      {status === "loading" && <p className="mt-3.5 text-[12.5px] text-white/85">Conectando...</p>}
+      <p className="sr-only" role="status" aria-live="polite">
+        {conectando ? "Conectando con tu cuenta institucional…" : ""}
+      </p>
       {status === "error" && (
         <p className="mt-3.5 rounded-lg bg-black/15 px-3 py-2 text-[12.5px] text-white" role="alert">
           {errorMessage}
@@ -159,26 +126,30 @@ function LoginCard({ status, errorMessage, googleButtonRef, rolSeleccionado, set
       </section>
 
       {onVerCatalogo && (
-        <button
-          type="button"
-          onClick={onVerCatalogo}
-          className="mt-5 w-full border-t border-white/20 pt-4 text-[12.5px] font-semibold text-white underline decoration-white/40 underline-offset-4 transition-colors hover:decoration-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/70"
-        >
-          Explorar el catálogo público de iniciativas
-        </button>
+        <div className="mt-5 w-full border-t border-white/20 pt-4">
+          <button
+            type="button"
+            onClick={onVerCatalogo}
+            className="group inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-white/10 px-4 text-[13px] font-semibold text-white ring-1 ring-white/30 transition-[background-color,transform,box-shadow] duration-200 ease-out-suave hover:-translate-y-px hover:bg-white/15 hover:ring-white/60 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 motion-reduce:hover:translate-y-0"
+          >
+            <Globe className="h-4 w-4 transition-transform duration-300 ease-out-suave group-hover:rotate-12 motion-reduce:transition-none" aria-hidden="true" />
+            Explorar el catálogo público de iniciativas
+          </button>
+        </div>
       )}
     </main>
+    </div>
   );
 }
 
 function PageFooter() {
   return (
     <div
-      className="pointer-events-none absolute bottom-3.5 left-1/2 flex -translate-x-1/2 select-none flex-wrap items-center justify-center gap-2 whitespace-nowrap px-4 text-center text-[10px] tracking-[0.01em] text-slate-400 sm:bottom-6 sm:gap-2.5 sm:text-[11px]"
+      className="pointer-events-none absolute bottom-3.5 left-1/2 z-10 flex -translate-x-1/2 select-none flex-wrap items-center justify-center gap-2 whitespace-nowrap px-4 text-center text-[10px] tracking-[0.01em] text-white/75 sm:bottom-6 sm:gap-2.5 sm:text-[11px]"
       aria-hidden="true"
     >
       <span>© {new Date().getFullYear()} Universidad Francisco de Paula Santander</span>
-      <span className="h-[3px] w-[3px] shrink-0 rounded-full bg-slate-300" />
+      <span className="h-[3px] w-[3px] shrink-0 rounded-full bg-white/60" />
       <span>GENNOVA — Innovación y Emprendimiento</span>
     </div>
   );
@@ -242,10 +213,14 @@ function LoginPage({ onLoginSuccess, onVerCatalogo }) {
         client_id: GOOGLE_CLIENT_ID,
         callback: handleCredentialResponse,
       });
+      // Ancho según el espacio real de la tarjeta: en celular un ancho fijo de 340 px se saldría de ella.
+      // Google admite entre 200 y 400 px.
+      const disponible = googleButtonRef.current?.parentElement?.clientWidth || 340;
+      const ancho = Math.max(200, Math.min(340, Math.floor(disponible - 48)));
       window.google.accounts.id.renderButton(googleButtonRef.current, {
         theme: "outline",
         size: "large",
-        width: 340,
+        width: ancho,
         text: "continue_with",
       });
     };
@@ -257,11 +232,8 @@ function LoginPage({ onLoginSuccess, onVerCatalogo }) {
   }, []);
 
   return (
-  <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_90%_60%_at_50%_44%,rgba(255,255,255,0.94)_0%,transparent_100%),#f8fafc] px-4 pb-14 pt-5 supports-[min-height:100dvh]:min-h-dvh sm:bg-[radial-gradient(ellipse_65%_70%_at_50%_46%,rgba(255,255,255,0.88)_0%,transparent_100%),#f8fafc] sm:px-8 sm:pb-16 sm:pt-10">
-    <BgLeft />
-    <BgRight />
-    <BgAccentTR />
-    <BgAccentBL />
+  <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-900 px-4 pb-14 pt-5 supports-[min-height:100dvh]:min-h-dvh sm:px-8 sm:pb-16 sm:pt-10">
+    <FondoCampus />
     <LoginCard
       status={status}
       errorMessage={errorMessage}

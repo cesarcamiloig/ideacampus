@@ -1,8 +1,9 @@
 import mimetypes
 from collections import defaultdict
 
-from django.db.models import Prefetch
+from django.db.models import Count, Prefetch, Q
 from django.http import FileResponse, HttpResponse
+from django.utils import timezone
 from django.utils.http import content_disposition_header
 from rest_framework import mixins, viewsets, status
 from rest_framework.decorators import action
@@ -11,7 +12,7 @@ from rest_framework.response import Response
 from gestion_administrativa.authentication import JWTAuthentication
 from gestion_administrativa.permissions import TieneRolPermitido
 from gestion_acompaniamiento.models import Tutor
-from gestion_emprendimiento_2.models import EquipoEmprendedor, Proyecto
+from gestion_emprendimiento_2.models import Actividad, EquipoEmprendedor, Proyecto
 from gestion_evaluacion.models import SubRubrica
 from .models import DocumentoEvidencia, Evidencia, RegistroAvance, RetroalimentacionAvance
 from .serializers import (
@@ -39,6 +40,38 @@ ROLES_LECTURA = ("estudiante", "admin", "direccion_del_programa",
                  "coordinador", "tutor", "mentor", "evaluador")
 ACCIONES_ESCRITURA = ("create", "update", "partial_update", "destroy")
 
+
+
+def avisar_tutor_evidencia_actualizada(evidencia):
+    """
+    Si la evidencia respalda un registro de avance con observaciones del tutor, le avisa que el
+    equipo la actualizó para que vuelva a revisar el avance.
+    """
+    from gestion_convocatorias.models import AlertaRol
+
+    proyecto = evidencia.proyecto
+    tutor = getattr(proyecto, "tutor", None)
+    if not tutor or not tutor.usuario_id:
+        return
+    observados = [
+        r for r in evidencia.registros_avance.prefetch_related("retroalimentaciones")
+        if r.estado_validacion == "observado"
+    ]
+    if not observados:
+        return
+    AlertaRol.objects.create(
+        usuario=tutor.usuario,
+        convocatoria=proyecto.iniciativa.convocatoria,
+        titulo=f"Evidencia actualizada en {evidencia.etapa.nombre}",
+        mensaje=(
+            f"El equipo de {proyecto.iniciativa.nombre} actualizó la evidencia \"{evidencia.titulo}\" "
+            "después de tus observaciones. Revisa de nuevo su avance."
+        ),
+        rol_destinatario="tutor",
+        tipo="entrega_documentacion",
+        prioridad="media",
+        modulo_destino="avance",
+    )
 
 
 class EvidenciaViewSet(mixins.CreateModelMixin,
@@ -116,6 +149,7 @@ class EvidenciaViewSet(mixins.CreateModelMixin,
             evidencia, data=request.data, partial=kwargs.pop("partial", False))
         serializer.is_valid(raise_exception=True)
         evidencia = serializer.save()
+        avisar_tutor_evidencia_actualizada(evidencia)
         salida = EvidenciaSerializer(evidencia, context={"request": request})
         return Response(salida.data)
 
@@ -241,6 +275,46 @@ def registros_con_detalle():
                               "retroalimentaciones__tutor__usuario"))
 
 
+def actividades_por_etapa(proyecto):
+    """
+    Actividades del plan de trabajo de cada etapa del proyecto, con su estado de registro de avance.
+    Una actividad tiene el avance registrado si alguna de sus evidencias respalda un registro de avance.
+    Le falta el registro cuando ya debería tenerlo (está completada, tiene evidencia publicada o se
+    venció su fecha) y todavía no lo tiene. Devuelve {id_etapa: [actividad, ...]}.
+    """
+    hoy = timezone.localdate()
+    actividades = (
+        Actividad.objects.filter(plan_trabajo__proyecto=proyecto)
+        .select_related("plan_trabajo")
+        .annotate(
+            n_evidencias=Count("evidencias", distinct=True),
+            n_registradas=Count(
+                "evidencias", filter=Q(evidencias__registros_avance__isnull=False), distinct=True
+            ),
+        )
+        .order_by("fecha_fin", "pk")
+    )
+    por_etapa = defaultdict(list)
+    for actividad in actividades:
+        tiene_evidencia = actividad.n_evidencias > 0
+        con_registro = actividad.n_registradas > 0
+        debe_tenerlo = (
+            actividad.estado == Actividad.Estado.COMPLETADA
+            or tiene_evidencia
+            or (actividad.fecha_fin is not None and actividad.fecha_fin < hoy)
+        )
+        por_etapa[actividad.plan_trabajo.hito_id].append({
+            "id": actividad.pk,
+            "nombre": actividad.nombre,
+            "estado": actividad.estado,
+            "fecha_fin": actividad.fecha_fin,
+            "tiene_evidencia": tiene_evidencia,
+            "con_registro": con_registro,
+            "falta_registro": debe_tenerlo and not con_registro,
+        })
+    return por_etapa
+
+
 def proyectos_segun_rol(usuario):
     """
     Proyectos a los que se limita el usuario según su rol activo:
@@ -282,7 +356,7 @@ class RegistroAvanceViewSet(mixins.CreateModelMixin,
             return self.roles_crear
         if self.action == "retroalimentar":
             return self.roles_retroalimentar
-        if self.action == "mis_proyectos":
+        if self.action in ("mis_proyectos", "pendientes"):
             return self.roles_mis_proyectos
         return self.roles_lectura
 
@@ -397,6 +471,26 @@ class RegistroAvanceViewSet(mixins.CreateModelMixin,
             for proyecto in proyectos
         ])
 
+    @action(detail=False, methods=["get"], url_path="pendientes")
+    def pendientes(self, request):
+        """
+        Actividades a las que les falta registrar el avance, por proyecto del estudiante o del tutor.
+        Lo usa el menú para avisar con un ícono de advertencia.
+        """
+        proyectos = proyectos_segun_rol(request.user)
+        if proyectos is None:
+            return Response({"total": 0, "proyectos": []})
+        resultado = []
+        for proyecto in proyectos.select_related("iniciativa"):
+            faltan = sum(
+                1
+                for lista in actividades_por_etapa(proyecto).values()
+                for actividad in lista
+                if actividad["falta_registro"]
+            )
+            resultado.append({"id": proyecto.pk, "nombre": proyecto.iniciativa.nombre, "pendientes": faltan})
+        return Response({"total": sum(p["pendientes"] for p in resultado), "proyectos": resultado})
+
     @action(detail=False, methods=["get"], url_path="trayectoria")
     def trayectoria(self, request):
         """
@@ -426,6 +520,7 @@ class RegistroAvanceViewSet(mixins.CreateModelMixin,
         for registro in registros_con_detalle().filter(proyecto=proyecto):
             registros_por_etapa[registro.etapa_id].append(registro)
 
+        actividades = actividades_por_etapa(proyecto)
         contexto = {"request": request}
         etapas = []
         for etapa in SubRubrica.objects.filter(rubrica__tipo_iniciativa=proyecto.iniciativa.tipo):
@@ -438,5 +533,6 @@ class RegistroAvanceViewSet(mixins.CreateModelMixin,
                 "estado_validacion": registros[0].estado_validacion if registros else "sin_registro",
                 "evidencias": EvidenciaSerializer(evidencias_por_etapa[etapa.pk], many=True, context=contexto).data,
                 "registros": RegistroAvanceSerializer(registros, many=True, context=contexto).data,
+                "actividades": actividades[etapa.pk],
             })
         return Response({"proyecto": proyecto.pk, "nombre": proyecto.iniciativa.nombre, "etapas": etapas})

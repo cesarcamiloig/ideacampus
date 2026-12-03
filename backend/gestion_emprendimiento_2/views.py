@@ -1104,8 +1104,8 @@ class EmprendimientosMadurezMaximaView(APIView):
     Seguridad y RBAC:
     - Autenticación obligatoria mediante JWT (JWTAuthentication).
     - Acceso restringido a roles de gestión y supervisión académica:
-      'admin', 'coordinador', 'direccion_del_programa', 'direccion', 'tutor'.
-    - Rechazo con 401 a usuarios anónimos y 403 a roles no autorizados (estudiante, mentor).
+      'admin', 'coordinador', 'direccion_del_programa', 'direccion'.
+    - Rechazo con 401 a usuarios anónimos y 403 a roles no autorizados (estudiante, mentor, tutor).
 
     Optimización:
     - Utiliza consultas optimizadas con select_related y prefetch_related para evitar N+1.
@@ -1120,8 +1120,6 @@ class EmprendimientosMadurezMaximaView(APIView):
         "direccion_del_programa",
         "direccion",
         "Direccion",
-        "tutor",
-        "Tutor",
     )
 
     def get(self, request):
