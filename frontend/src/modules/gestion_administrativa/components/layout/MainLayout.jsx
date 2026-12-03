@@ -70,6 +70,9 @@ export default function MainLayout({
     const [menuAsomado, setMenuAsomado] = useState(false)
     const temporizadorAsomo = React.useRef(null)
 
+    // En escritorio el menú se ve si está fijo (hamburguesa) o asomado con el mouse
+    const menuEscritorioVisible = !menuEscritorioOculto || menuAsomado
+
     function asomarMenu() {
         window.clearTimeout(temporizadorAsomo.current)
         setMenuAsomado(true)
@@ -468,12 +471,15 @@ export default function MainLayout({
                 id="menu-lateral"
                 onMouseEnter={menuEscritorioOculto ? asomarMenu : undefined}
                 onMouseLeave={menuEscritorioOculto ? esconderAsomo : undefined}
-                className={`fixed inset-y-0 left-0 z-40 w-64 max-w-[85vw] shrink-0 overflow-x-hidden overflow-y-auto border-r border-slate-200 bg-slate-100 shadow-xl transition-[transform,visibility,box-shadow] duration-300 ease-panel motion-reduce:transition-none lg:max-w-none ${menuMovilAbierto ? "translate-x-0" : "-translate-x-full"
-                    } ${menuEscritorioOculto
-                        ? `lg:fixed lg:z-40 lg:w-64 lg:shadow-2xl ${menuAsomado ? "lg:visible lg:translate-x-0" : "lg:invisible lg:-translate-x-full"}`
-                        : "lg:visible lg:static lg:z-auto lg:translate-x-0 lg:shadow-none"}`}
+                className={`fixed inset-y-0 left-0 z-40 w-64 max-w-[85vw] shrink-0 overflow-x-hidden overflow-y-auto border-r border-slate-300/70 bg-superficie-barra shadow-xl transition-[transform,width,visibility] duration-300 ease-panel motion-reduce:transition-none lg:static lg:z-auto lg:max-w-none lg:translate-x-0 lg:shadow-none ${menuMovilAbierto ? "translate-x-0" : "-translate-x-full"
+                    } ${menuEscritorioVisible ? "lg:visible lg:w-64" : "lg:invisible lg:w-0 lg:border-r-0"}`}
             >
-                <div className="flex min-h-full w-64 max-w-[85vw] flex-col justify-between lg:max-w-none">
+                {/* Ancho fijo: al abrirse o plegarse en escritorio el contenido no se reacomoda, solo se desliza
+                    y el resto de la página se corre, igual con la hamburguesa que al asomarlo con el mouse */}
+                <div
+                    className={`flex min-h-full w-64 max-w-[85vw] flex-col justify-between transition-transform duration-300 ease-panel motion-reduce:transition-none lg:max-w-none ${menuEscritorioVisible ? "lg:translate-x-0" : "lg:-translate-x-full"
+                        }`}
+                >
                 <div>
                     {/* Logo UFPS y Marca GENNOVA */}
                     <div className="flex items-center gap-3 px-6 py-6">
@@ -504,7 +510,7 @@ export default function MainLayout({
                 </div>
 
                 {/* Footer del Sidebar: Identidad UFPS */}
-                <div className="px-6 py-6 text-[11px] text-slate-600 border-t border-slate-200">
+                <div className="px-6 py-6 text-[11px] text-slate-600 border-t border-slate-300/70">
                     <div className="flex items-center gap-2">
                         <img
                             src="/ufps-logo.png"
@@ -524,7 +530,7 @@ export default function MainLayout({
             {/* 2. ÁREA DE CONTENIDO */}
             <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
                 {/* Navbar superior */}
-                <header className="relative flex h-16 w-full shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-slate-100 px-3 sm:px-6 lg:px-8">
+                <header className="relative flex h-16 w-full shrink-0 items-center justify-between gap-3 border-b border-slate-300/70 bg-superficie-barra px-3 sm:px-6 lg:px-8">
                     <div className="absolute left-0 right-0 top-0 h-1 bg-ufps" />
 
                     <div className="flex min-w-0 items-center gap-2 sm:gap-3">

@@ -61,6 +61,8 @@ export default {
         superficie: {
           DEFAULT: "#f4f5f7",
           alta: "#fafafb",
+          // Barras de navegación (lateral y superior): gris claro que se distingue del fondo de la página
+          barra: "#e4e8ee",
         },
       },
       transitionTimingFunction: {
@@ -116,6 +118,11 @@ export default {
           from: { opacity: "0", transform: "scaleY(0.3)" },
           to: { opacity: "1", transform: "scaleY(1)" },
         },
+        // Puntos de carga alrededor de la tarjeta de inicio de sesión (pathLength = 100)
+        puntos: {
+          from: { strokeDashoffset: "0" },
+          to: { strokeDashoffset: "-100" },
+        },
         // Campana de notificaciones al pasar el mouse
         campana: {
           "0%, 100%": { transform: "rotate(0deg)" },
@@ -139,6 +146,8 @@ export default {
         emerger: "emerger 200ms cubic-bezier(0.23, 1, 0.32, 1) both",
         marcar: "marcar 260ms cubic-bezier(0.23, 1, 0.32, 1) both",
         campana: "campana 600ms ease-in-out",
+        // 64 pasos: los puntos brillantes saltan de un círculo al siguiente sin quedar entre dos
+        puntos: "puntos 2.4s steps(64, end) infinite",
       },
     },
   },
