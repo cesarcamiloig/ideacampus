@@ -53,9 +53,12 @@ export async function apiRequest(
   }
 
   if (!response.ok) {
-    if (response.status === 401) {
+    // 401: sin sesión o con el token vencido. Se limpia la sesión y se avisa a la app para
+    // que vuelva al inicio de sesión (si había una sesión abierta)
+    if (response.status === 401 && auth && localStorage.getItem("token")) {
       localStorage.removeItem("token");
       localStorage.removeItem("usuario");
+      window.dispatchEvent(new Event("gennova:sesion-vencida"));
     }
     const message = data?.error || data?.detail || "Error al comunicarse con el servidor";
     const error = new Error(message);

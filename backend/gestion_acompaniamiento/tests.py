@@ -110,13 +110,13 @@ class TutorMentorPerfilTests(APITestCase):
     def test_control_acceso_perfil_tutor(self):
         # Sin token (rechazado por permisos)
         res_anon = self.client.get("/api/tutor/perfil-academico/")
-        self.assertEqual(res_anon.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(res_anon.status_code, status.HTTP_401_UNAUTHORIZED)
 
         # Con token inválido
         res_invalido = self.client.get(
             "/api/tutor/perfil-academico/", HTTP_AUTHORIZATION="Bearer token_invalido_xyz"
         )
-        self.assertEqual(res_invalido.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(res_invalido.status_code, status.HTTP_401_UNAUTHORIZED)
 
         # Con rol estudiante
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_estudiante}")
