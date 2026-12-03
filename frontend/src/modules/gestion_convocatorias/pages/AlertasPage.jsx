@@ -99,6 +99,19 @@ const TIPO_INFO = {
   },
 };
 
+// Alertas guardadas antes de corregir sus destinos: se traducen al módulo que existe hoy.
+// null = la alerta no lleva a ningún módulo (no se muestra "Ir al módulo").
+const DESTINOS_RENOMBRADOS = {
+  equipos: "equipo",
+  acompanamiento: "tutorias",
+  mentorias: null,
+};
+
+function destinoDe(modulo) {
+  if (!modulo) return null;
+  return Object.prototype.hasOwnProperty.call(DESTINOS_RENOMBRADOS, modulo) ? DESTINOS_RENOMBRADOS[modulo] : modulo;
+}
+
 export default function AlertasPage({ onNavigate, activeRole: propRole }) {
   const { usuario, rolActivo } = useAuth();
   const currentRole = (propRole || rolActivo || usuario?.rol || "estudiante")
@@ -205,8 +218,9 @@ export default function AlertasPage({ onNavigate, activeRole: propRole }) {
   // Redirigir al módulo destino institucional
   const handleIrAlModulo = (moduloDestino, e) => {
     if (e) e.stopPropagation();
-    if (!onNavigate || !moduloDestino) return;
-    onNavigate(moduloDestino);
+    const destino = destinoDe(moduloDestino);
+    if (!onNavigate || !destino) return;
+    onNavigate(destino);
   };
 
   // Helper de cálculo de tiempo restante
@@ -468,7 +482,7 @@ export default function AlertasPage({ onNavigate, activeRole: propRole }) {
                   </div>
 
                   <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-100 pt-3 sm:flex-col sm:items-end sm:justify-center sm:border-t-0 sm:pt-0">
-                    {item.modulo_destino && onNavigate && (
+                    {destinoDe(item.modulo_destino) && onNavigate && (
                       <button
                         type="button"
                         onClick={(e) => handleIrAlModulo(item.modulo_destino, e)}
@@ -526,7 +540,7 @@ export default function AlertasPage({ onNavigate, activeRole: propRole }) {
                 <button type="button" onClick={() => setDetalleAlerta(null)} className={BOTON_SECUNDARIO}>
                   Cerrar
                 </button>
-                {detalleAlerta.modulo_destino && onNavigate && (
+                {destinoDe(detalleAlerta.modulo_destino) && onNavigate && (
                   <button
                     type="button"
                     onClick={(e) => {

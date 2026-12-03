@@ -387,7 +387,7 @@ def generar_alertas_automaticas_por_rol(usuario=None):
                         tipo='general',
                         prioridad='alta',
                         fecha_vencimiento=now + timedelta(days=7),
-                        modulo_destino='equipos'
+                        modulo_destino='equipo'
                     )
                     alertas_creadas += 1
 
@@ -411,7 +411,7 @@ def generar_alertas_automaticas_por_rol(usuario=None):
                         tipo='compromiso_tutoria',
                         prioridad='media',
                         fecha_vencimiento=now + timedelta(days=6),
-                        modulo_destino='acompanamiento'
+                        modulo_destino='tutorias'
                     )
                     alertas_creadas += 1
 
@@ -427,7 +427,8 @@ def generar_alertas_automaticas_por_rol(usuario=None):
                     tipo='compromiso_mentoria',
                     prioridad='media',
                     fecha_vencimiento=now + timedelta(days=5),
-                    modulo_destino='mentorias'
+                    # El mentor aún no tiene módulo de mentorías: la alerta no lleva a ninguno
+                    modulo_destino=None
                 )
                 alertas_creadas += 1
 

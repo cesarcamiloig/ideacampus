@@ -863,7 +863,7 @@ class AsignarTutorView(APIView):
                 tipo="compromiso_tutoria",
                 prioridad="alta",
                 fecha_vencimiento=timezone.now() + timedelta(days=7),
-                modulo_destino="acompanamiento",
+                modulo_destino="tutorias",
             )
 
             # Notificación institucional al estudiante autor/líder

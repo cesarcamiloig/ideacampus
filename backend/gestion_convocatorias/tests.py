@@ -885,4 +885,4 @@ class GestionConvocatoriasTests(APITestCase):
         ).first()
         self.assertIsNotNone(alerta_equipo)
         self.assertEqual(alerta_equipo.prioridad, "alta")
-        self.assertEqual(alerta_equipo.modulo_destino, "equipos")
+        self.assertEqual(alerta_equipo.modulo_destino, "equipo")
