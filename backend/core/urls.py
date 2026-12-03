@@ -13,6 +13,7 @@ urlpatterns = [
     path('api/', include('gestion_evaluacion.urls')),
     path('api/', include('gestion_evidencia.urls')),
     path('api/', include('gestion_analitica.urls')),
+    path('api/', include('gestion_catalogo.urls')),
 ]
 
 if settings.DEBUG:

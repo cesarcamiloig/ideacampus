@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     'gestion_evaluacion',
     'gestion_evidencia',
     'gestion_analitica',
+    'gestion_catalogo',
     'django.contrib.sites',
     'allauth',
     'allauth.account',

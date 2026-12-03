@@ -14,6 +14,7 @@ import {
     Check,
     FileUp,
     FolderKanban,
+    Globe,
     Menu,
     ShieldCheck,
     X,
@@ -174,6 +175,7 @@ export default function MainLayout({
         ],
         coordinador: [
             { id: "iniciativas", label: "Proyectos", icon: FolderKanban },
+            { id: "catalogo", label: "Catálogo e Informes", icon: Globe },
             { id: "propiedad-intelectual", label: "Propiedad Intelectual", icon: ShieldCheck },
             { id: "reportes", label: "Métricas e Impacto", icon: Award },
             { id: "alertas", label: "Centro de Alertas", icon: Bell },
