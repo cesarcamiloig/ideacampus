@@ -143,7 +143,8 @@ export function resumenTrayectoria(periodos) {
 
   let cierre;
   if (!comoProyecto) cierre = "aún no se ha convertido en proyecto";
-  else if (actual) cierre = `hoy sigue en curso en ${periodoCorto(actual)}`;
+  // Si el periodo actual es el mismo en el que se volvió proyecto, no se repite el nombre
+  else if (actual) cierre = actual === comoProyecto ? "hoy sigue en curso" : `hoy sigue en curso en ${periodoCorto(actual)}`;
   else cierre = `su último periodo fue ${periodoCorto(ultimo)} (${infoResultado(ultimo.resultado).texto.toLowerCase()})`;
 
   const inicio = partes.join(", ");
