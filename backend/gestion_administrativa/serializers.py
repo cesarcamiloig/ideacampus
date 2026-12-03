@@ -114,8 +114,11 @@ class PeriodoAcademicoSerializer(serializers.ModelSerializer):
                 {"endDate": "La fecha de fin debe ser posterior a la fecha de inicio."}
             )
 
-        # Generar id_periodo automáticamente si no viene
-        if not attrs.get("id_periodo"):
+        # Generar id_periodo automáticamente si no viene. Al editar no cambia: es la llave
+        # primaria, y guardar con otra crearía un periodo duplicado
+        if self.instance is not None:
+            attrs.pop("id_periodo", None)
+        elif not attrs.get("id_periodo"):
             anio = attrs.get("anio")
             semestre = str(attrs.get("semestre", "")).replace("°", "").replace("º", "").strip()
             attrs["id_periodo"] = f"PER-{anio}-{semestre}"

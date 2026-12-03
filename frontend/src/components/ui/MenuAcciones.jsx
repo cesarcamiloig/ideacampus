@@ -36,12 +36,14 @@ export function MenuAcciones({ etiqueta = "Acciones", icono: Icono, grupos, aler
     const menu = menuRef.current.getBoundingClientRect();
     const alto = window.innerHeight;
     let top = boton.bottom + SEPARACION;
+    let haciaArriba = false;
     if (top + menu.height > alto - MARGEN) {
       const arriba = boton.top - menu.height - SEPARACION;
       top = arriba >= MARGEN ? arriba : Math.max(MARGEN, alto - MARGEN - menu.height);
+      haciaArriba = top < boton.top;
     }
     const left = Math.min(Math.max(MARGEN, boton.right - menu.width), window.innerWidth - menu.width - MARGEN);
-    setPosicion({ top, left });
+    setPosicion({ top, left, haciaArriba });
   }, []);
 
   useLayoutEffect(() => {
@@ -130,7 +132,7 @@ export function MenuAcciones({ etiqueta = "Acciones", icono: Icono, grupos, aler
         {Icono && <Icono className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />}
         {etiqueta}
         <ChevronDown
-          className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-150 motion-reduce:transition-none ${abierto ? "rotate-180" : ""}`}
+          className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-200 ease-out-suave motion-reduce:transition-none ${abierto ? "rotate-180" : ""}`}
           aria-hidden="true"
         />
         {alerta && (
@@ -151,7 +153,9 @@ export function MenuAcciones({ etiqueta = "Acciones", icono: Icono, grupos, aler
             onKeyDown={manejarTeclado}
             style={{ top: posicion?.top ?? -9999, left: posicion?.left ?? -9999 }}
             className={`fixed z-[70] max-h-[min(30rem,calc(100dvh-1rem))] w-72 overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white py-1.5 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.3)] ${
-              posicion ? "animate-aparecer motion-reduce:animate-desvanecer" : "invisible"
+              posicion
+                ? `animate-emerger motion-reduce:animate-desvanecer ${posicion.haciaArriba ? "origin-bottom-right" : "origin-top-right"}`
+                : "invisible"
             }`}
           >
             {grupoVisibles.map((grupo, i) => (
@@ -174,7 +178,9 @@ export function MenuAcciones({ etiqueta = "Acciones", icono: Icono, grupos, aler
                       <span
                         className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
                           item.peligro ? "bg-white text-ufps ring-1 ring-slate-200" : "bg-superficie text-slate-600"
-                        } transition-colors group-hover:bg-white group-hover:ring-1 group-hover:ring-slate-200`}
+                        } transition-[background-color,box-shadow,transform,color] duration-200 ease-out-suave group-hover:scale-110 group-hover:bg-white group-hover:ring-1 group-hover:ring-slate-200 ${
+                          item.peligro ? "" : "group-hover:text-ufps"
+                        } motion-reduce:group-hover:scale-100`}
                       >
                         {IconoItem && <IconoItem className="h-4 w-4" aria-hidden="true" />}
                         {item.alerta && (

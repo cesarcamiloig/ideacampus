@@ -27,6 +27,7 @@ from .services import (
     proyectos_del_estudiante,
     proyectos_del_tutor,
 )
+from .trazabilidad import obtener_trayectoria
 from .serializers import (
     ActividadSerializer,
     PlanTrabajoSerializer,
@@ -280,7 +281,7 @@ class MiEquipoView(APIView):
         if hasattr(equipo, 'iniciativa') and equipo.iniciativa:
             ini = equipo.iniciativa
             # El proyecto se crea al aprobar la iniciativa; el front lo necesita para subir evidencias (HU-07)
-            proyecto = Proyecto.objects.filter(iniciativa=ini).only('id_proyecto').first()
+            proyecto = Proyecto.objects.exclude(estado=Proyecto.Estado.CANCELADO).filter(iniciativa=ini).only('id_proyecto').first()
             iniciativa_data = {
                 "id_iniciativa": ini.id_iniciativa,
                 "id_proyecto": proyecto.id_proyecto if proyecto else None,
@@ -328,7 +329,7 @@ class MiEquipoView(APIView):
 
         with transaction.atomic():
             nombre_eliminado = equipo.nombre_equipo
-            Estudiante.objects.filter(equipo=equipo).update(equipo=None)
+            # Los miembros quedan sin equipo por el SET_NULL de Estudiante.equipo
             equipo.delete()
 
         return Response({
@@ -382,7 +383,7 @@ class EquipoDetalleView(APIView):
         if hasattr(equipo, 'iniciativa') and equipo.iniciativa:
             ini = equipo.iniciativa
             # El proyecto se crea al aprobar la iniciativa; el front lo necesita para subir evidencias (HU-07)
-            proyecto = Proyecto.objects.filter(iniciativa=ini).only('id_proyecto').first()
+            proyecto = Proyecto.objects.exclude(estado=Proyecto.Estado.CANCELADO).filter(iniciativa=ini).only('id_proyecto').first()
             iniciativa_data = {
                 "id_iniciativa": ini.id_iniciativa,
                 "id_proyecto": proyecto.id_proyecto if proyecto else None,
@@ -446,7 +447,7 @@ class EquipoDetalleView(APIView):
         with transaction.atomic():
             nombre_eliminado = equipo.nombre_equipo
             miembros = list(Estudiante.objects.filter(equipo=equipo).select_related('usuario'))
-            Estudiante.objects.filter(equipo=equipo).update(equipo=None)
+            # Los miembros quedan sin equipo por el SET_NULL de Estudiante.equipo
             if hasattr(equipo, 'iniciativa') and equipo.iniciativa and equipo.iniciativa.convocatoria:
                 from gestion_convocatorias.models import NotificacionConvocatoria
                 for m in miembros:
@@ -633,7 +634,7 @@ class AsignarEvaluadorView(APIView):
         )
 
     def patch(self, request, id_proyecto):
-        proyecto = Proyecto.objects.filter(pk=id_proyecto).first()
+        proyecto = Proyecto.objects.exclude(estado=Proyecto.Estado.CANCELADO).filter(pk=id_proyecto).first()
         if proyecto is None:
             return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
 
@@ -1062,3 +1063,26 @@ class LineaTiempoIniciativaView(LineaTiempoProyectoView):
     Reutiliza el mismo control de acceso por roles y serialización estricta.
     """
     pass
+
+
+# ==============================================================================
+# HU-22: Trayectoria de la iniciativa a través de los periodos académicos
+# ==============================================================================
+
+class TrayectoriaPeriodosView(APIView):
+    """
+    Trayectoria completa por periodos académicos, para procesos de acreditación. Solo Dirección
+    del Programa y admin. "vigente" es lo real; lo de los periodos cerrados es solo evidencia.
+    """
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [TieneRolPermitido]
+    roles_permitidos = ("direccion_del_programa", "direccion", "admin")
+
+    def get(self, request, id_proyecto=None, id_iniciativa=None):
+        trayectoria = obtener_trayectoria(id_proyecto=id_proyecto, id_iniciativa=id_iniciativa)
+        if trayectoria is None:
+            return Response(
+                {"error": "No se encontró el proyecto o iniciativa especificada."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response(trayectoria, status=status.HTTP_200_OK)

@@ -12,6 +12,7 @@ import {
 } from "../utils/rubricaUtils"
 import DistribucionPesos from "./DistribucionPesos"
 import PesoInput from "./PesoInput"
+import { Colapsable } from "../../../components/ui/Componentes"
 import {
     AYUDA,
     BOTON_FANTASMA,
@@ -428,7 +429,9 @@ export default function HitoCard({
                                 <Calculator className="h-4 w-4 text-slate-500" aria-hidden="true" />
                                 {vistaPreviaAbierta ? "Ocultar la prueba" : "Probar cómo se calificaría"}
                             </button>
-                            {vistaPreviaAbierta && <VistaPrevia hito={hito} />}
+                            <Colapsable abierto={vistaPreviaAbierta}>
+                                <VistaPrevia hito={hito} />
+                            </Colapsable>
                         </div>
 
                         {/* Acciones del hito: eliminar vive lejos del botón de abrir */}

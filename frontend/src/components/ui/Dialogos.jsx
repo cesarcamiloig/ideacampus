@@ -162,7 +162,7 @@ function ModalAbierto({ onClose, titulo, subtitulo, seccion, Icono, ancho, pie, 
         role="dialog"
         aria-modal="true"
         aria-labelledby={idTitulo}
-        className={`relative flex max-h-[92vh] w-full ${ANCHOS_MODAL[ancho] || ancho} flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl animate-aparecer motion-reduce:animate-desvanecer sm:rounded-2xl`}
+        className={`relative flex max-h-[92vh] w-full ${ANCHOS_MODAL[ancho] || ancho} flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl animate-emerger motion-reduce:animate-desvanecer sm:rounded-2xl`}
       >
         <header className="flex items-start gap-3 border-b border-slate-200 bg-superficie-alta px-5 py-4 sm:px-6">
           {Icono && (

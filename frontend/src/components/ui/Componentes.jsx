@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { AlertCircle, Check, ChevronDown, Loader2, RefreshCw, Search, X } from "lucide-react";
 import {
   AYUDA,
@@ -23,6 +23,7 @@ import {
   TITULO_TARJETA,
   TONOS_DISTINTIVO,
 } from "./estilos";
+import { prefiereMenosMovimiento } from "./utilidades";
 
 // ---------------------------------------------------------------------------
 // Estructura de página
@@ -297,7 +298,7 @@ export function BotonesFormulario({ guardando, textoGuardar = "Guardar", onCance
 export function Selector({ etiqueta, valor, onChange, opciones, placeholder, disabled, selectRef, className = "", ...props }) {
   const id = useId();
   const control = (
-    <div className="relative">
+    <div className="group relative">
       <select
         ref={selectRef}
         id={id}
@@ -316,7 +317,7 @@ export function Selector({ etiqueta, valor, onChange, opciones, placeholder, dis
         ))}
       </select>
       <ChevronDown
-        className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+        className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 transition-[transform,color] duration-200 ease-out-suave group-hover:translate-y-[-30%] group-hover:text-slate-800 group-focus-within:text-ufps motion-reduce:transition-none"
         aria-hidden="true"
       />
     </div>
@@ -376,7 +377,7 @@ export function Pestanas({ opciones, valor, onChange, etiqueta = "Secciones", cl
             role="tab"
             aria-selected={activa}
             onClick={() => onChange(op.id)}
-            className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold transition-colors ${FOCO} ${
+            className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold transition-[background-color,color,transform] duration-200 ease-out-suave active:scale-[0.97] motion-reduce:active:scale-100 ${FOCO} ${
               activa ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-900/[0.05] hover:text-slate-900"
             }`}
           >
@@ -394,6 +395,83 @@ export function Pestanas({ opciones, valor, onChange, etiqueta = "Secciones", cl
           </button>
         );
       })}
+    </div>
+  );
+}
+
+// Contenido que aparece y desaparece deslizándose, para los `{abierto && ...}` de toda la app.
+// Se monta al abrir (no carga nada mientras está cerrado) y, al cerrar, espera a que termine
+// la animación antes de desmontarse. Con "reducir movimiento" solo se desvanece al abrir y se quita al cerrar.
+// className va en el contenedor interno: ahí van márgenes, bordes y padding del contenido.
+export function Colapsable({ abierto, id, className = "", children }) {
+  const [montado, setMontado] = useState(abierto);
+  // Ajuste durante el render (patrón de React para derivar estado de props, sin efecto)
+  if (abierto && !montado) setMontado(true);
+  if (!abierto && montado && prefiereMenosMovimiento()) setMontado(false);
+  if (!montado && !abierto) return null;
+
+  const cerrando = !abierto;
+  return (
+    <div
+      id={id}
+      inert={cerrando}
+      onAnimationEnd={(e) => {
+        if (cerrando && e.target === e.currentTarget) setMontado(false);
+      }}
+      className={`grid ${cerrando ? "animate-plegar" : "animate-desplegar motion-reduce:animate-desvanecer"}`}
+    >
+      <div className="min-h-0 overflow-hidden">
+        <div className={className}>{children}</div>
+      </div>
+    </div>
+  );
+}
+
+// Sección que se abre y se cierra deslizándose (reemplaza a <details>).
+// Abre pausado (380 ms) y cierra rápido (200 ms): abrir se siente cuidado y cerrar no estorba.
+// La altura se anima con grid-template-rows 0fr → 1fr, que funciona con contenido de cualquier alto.
+export function Desplegable({ titulo, icono: Icono, abiertoInicial = false, className = "", children }) {
+  const [abierto, setAbierto] = useState(abiertoInicial);
+  const id = useId();
+  const duracion = abierto ? "duration-[380ms]" : "duration-200";
+
+  return (
+    <div className={`rounded-xl ring-1 ring-slate-200 ${className}`}>
+      <button
+        type="button"
+        aria-expanded={abierto}
+        aria-controls={id}
+        onClick={() => setAbierto((v) => !v)}
+        className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-left text-sm font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-50 ${FOCO}`}
+      >
+        <span className="inline-flex items-center gap-2">
+          {Icono && <Icono className="h-4 w-4 text-ufps" aria-hidden="true" />}
+          {titulo}
+        </span>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ease-out-suave motion-reduce:transition-none ${duracion} ${
+            abierto ? "rotate-180" : ""
+          }`}
+          aria-hidden="true"
+        />
+      </button>
+      <div
+        id={id}
+        inert={!abierto}
+        className={`grid transition-[grid-template-rows,opacity] ease-out-suave motion-reduce:transition-opacity ${duracion} ${
+          abierto ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        }`}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div
+            className={`border-t border-slate-200 p-4 transition-transform ease-out-suave motion-reduce:transition-none ${duracion} ${
+              abierto ? "translate-y-0" : "-translate-y-1"
+            }`}
+          >
+            {children}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

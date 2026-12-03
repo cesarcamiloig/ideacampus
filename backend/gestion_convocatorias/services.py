@@ -395,7 +395,7 @@ def generar_alertas_automaticas_por_rol(usuario=None):
         if 'tutor' in roles_set:
             try:
                 from gestion_emprendimiento_2.models import Proyecto
-                proyectos_tutor = Proyecto.objects.filter(tutor__usuario=user)
+                proyectos_tutor = Proyecto.objects.exclude(estado='cancelado').filter(tutor__usuario=user)
                 tiene_proyectos = proyectos_tutor.exists()
             except Exception:
                 tiene_proyectos = False
@@ -486,7 +486,7 @@ def generar_alertas_automaticas_por_rol(usuario=None):
             # Proyectos validados sin tutor asignado
             try:
                 from gestion_emprendimiento_2.models import Proyecto
-                proyectos_sin_tutor = Proyecto.objects.filter(tutor__isnull=True)
+                proyectos_sin_tutor = Proyecto.objects.exclude(estado='cancelado').filter(tutor__isnull=True)
                 if proyectos_sin_tutor.exists():
                     titulo = "Asignación Pendiente: Tutores Académicos"
                     if not AlertaRol.objects.filter(usuario=user, titulo=titulo, leida=False).exists():

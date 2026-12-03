@@ -18,6 +18,7 @@ import {
     X,
 } from "lucide-react"
 import { useAuth } from "../../../../context/AuthContext"
+import { Colapsable } from "../../../../components/ui"
 import { NotificacionesModal } from "../../../gestion_convocatorias/components/NotificacionesModal"
 import { getResumenNotificaciones } from "../../../gestion_convocatorias/services/convocatoriaService"
 import { getResumenAlertas } from "../../../gestion_convocatorias/services/alertaService"
@@ -301,23 +302,23 @@ export default function MainLayout({
         return (
             <div key={item.id} className="relative flex items-center">
                 {isActive && (
-                    <div className="absolute bottom-0 left-0 top-0 w-1 rounded-r bg-ufps" />
+                    <div className="absolute bottom-0 left-0 top-0 w-1 origin-center rounded-r bg-ufps animate-marcar motion-reduce:animate-desvanecer" />
                 )}
                 <button
                     type="button"
                     onClick={() => navegarA(item.id)}
                     aria-current={isActive ? "page" : undefined}
-                    className={`flex w-full items-center gap-3 py-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ufps/15 ${esHijo ? "pl-12 pr-6" : "px-6"} ${isActive
+                    className={`group flex w-full items-center gap-3 py-3 text-left text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ufps/15 ${esHijo ? "pl-12 pr-6" : "px-6"} ${isActive
                         ? "bg-slate-50 font-semibold text-slate-900"
                         : "font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                         }`}
                 >
                     <Icon
                         aria-hidden="true"
-                        className={`h-5 w-5 ${isActive ? "text-ufps" : "text-slate-400"
+                        className={`h-5 w-5 shrink-0 transition-[transform,color] duration-200 ease-out-suave group-hover:translate-x-0.5 group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:transform-none ${isActive ? "text-ufps" : "text-slate-400 group-hover:text-ufps"
                             }`}
                     />
-                    <span className="leading-tight">{item.label}</span>
+                    <span className="leading-tight transition-transform duration-200 ease-out-suave group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:transform-none">{item.label}</span>
                 </button>
             </div>
         )
@@ -336,20 +337,21 @@ export default function MainLayout({
                     onClick={() => setGruposAbiertos((prev) => ({ ...prev, [grupo.id]: !prev[grupo.id] }))}
                     aria-expanded={abierto}
                     aria-controls={idSubmenu}
-                    className={`flex w-full items-center gap-3 px-6 py-3 text-left text-sm transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ufps/15 ${contieneActivo ? "font-semibold text-slate-900" : "font-medium text-slate-600"
+                    className={`group flex w-full items-center gap-3 px-6 py-3 text-left text-sm transition-colors duration-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ufps/15 ${contieneActivo ? "font-semibold text-slate-900" : "font-medium text-slate-600"
                         }`}
                 >
-                    <Icon aria-hidden="true" className={`h-5 w-5 ${contieneActivo ? "text-ufps" : "text-slate-400"}`} />
+                    <Icon
+                        aria-hidden="true"
+                        className={`h-5 w-5 shrink-0 transition-[transform,color] duration-200 ease-out-suave group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:transform-none ${contieneActivo ? "text-ufps" : "text-slate-400 group-hover:text-ufps"}`}
+                    />
                     <span className="flex-1 leading-tight">{grupo.label}</span>
                     <ChevronDown
-                        className={`h-4 w-4 text-slate-400 transition-transform motion-reduce:transition-none ${abierto ? "rotate-180" : ""}`}
+                        className={`h-4 w-4 text-slate-400 transition-transform duration-300 ease-out-suave motion-reduce:transition-none ${abierto ? "rotate-180" : ""}`}
                     />
                 </button>
-                {abierto && (
-                    <div id={idSubmenu} className="flex flex-col space-y-1">
-                        {grupo.children.map((hijo) => renderItemMenu(hijo, true))}
-                    </div>
-                )}
+                <Colapsable abierto={abierto} id={idSubmenu} className="flex flex-col space-y-1">
+                    {grupo.children.map((hijo) => renderItemMenu(hijo, true))}
+                </Colapsable>
             </div>
         )
     }
@@ -359,7 +361,7 @@ export default function MainLayout({
             {/* Fondo que cierra el menú en pantallas pequeñas */}
             {menuMovilAbierto && (
                 <div
-                    className="fixed inset-0 z-30 bg-slate-900/40 lg:hidden"
+                    className="fixed inset-0 z-30 bg-slate-900/40 animate-desvanecer lg:hidden"
                     onClick={() => setMenuMovilAbierto(false)}
                     aria-hidden="true"
                 />
@@ -453,11 +455,11 @@ export default function MainLayout({
                         <button
                             type="button"
                             onClick={() => setNotificacionesOpen(true)}
-                            className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-white text-slate-600 shadow-sm ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-ufps focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ufps/15"
+                            className="group relative flex h-10 w-10 items-center justify-center rounded-xl bg-white text-slate-600 shadow-sm ring-1 ring-slate-200 transition-[background-color,color,transform,box-shadow] duration-200 ease-out-suave hover:-translate-y-px hover:bg-slate-50 hover:text-ufps hover:shadow-md active:scale-[0.97] motion-reduce:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ufps/15"
                             title="Notificaciones institucionales"
                             aria-label="Notificaciones institucionales"
                         >
-                            <Bell className="h-4 w-4" />
+                            <Bell className="h-4 w-4 origin-top group-hover:animate-campana motion-reduce:group-hover:animate-none" />
                             {unreadNotifCount > 0 && (
                                 <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ufps px-1 text-[10px] font-bold text-white shadow-sm ring-2 ring-white">
                                     {unreadNotifCount > 9 ? "9+" : unreadNotifCount}
@@ -485,12 +487,14 @@ export default function MainLayout({
                                         {userName}
                                     </span>
                                 </div>
-                                <ChevronDown className="h-4 w-4 text-slate-500" />
+                                <ChevronDown
+                                    className={`h-4 w-4 text-slate-500 transition-transform duration-200 ease-out-suave motion-reduce:transition-none ${profileMenuOpen ? "rotate-180" : ""}`}
+                                />
                             </button>
 
                             {/* Dropdown contextual */}
                             {profileMenuOpen && (
-                                <div className="absolute right-0 z-50 mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-slate-200 bg-white py-2 shadow-lg animate-aparecer motion-reduce:animate-desvanecer">
+                                <div className="absolute right-0 z-50 mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-slate-200 bg-white py-2 shadow-lg origin-top-right animate-emerger motion-reduce:animate-desvanecer">
                                     <div className="px-4 py-2 border-b border-slate-100">
                                         <p className="text-xs font-bold text-slate-900 truncate">{userName}</p>
                                         <p className="text-[11px] text-slate-500 truncate">{userEmail}</p>
@@ -508,10 +512,10 @@ export default function MainLayout({
                                                     key={role.id}
                                                     type="button"
                                                     onClick={() => handleRoleSwitch(role.id)}
-                                                    className={`w-full flex items-center justify-between px-4 py-2 text-xs text-left transition-colors ${
+                                                    className={`w-full flex items-center justify-between px-4 py-2 text-xs text-left transition-[background-color,color,padding] duration-200 ease-out-suave ${
                                                         isSelected
                                                             ? "bg-slate-50 font-semibold text-slate-900"
-                                                            : "text-slate-700 hover:bg-slate-50"
+                                                            : "text-slate-700 hover:bg-slate-50 hover:pl-5 motion-reduce:hover:pl-4"
                                                     }`}
                                                 >
                                                     <span>{role.label}</span>
@@ -531,9 +535,9 @@ export default function MainLayout({
                                                 logout()
                                             }
                                         }}
-                                        className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-xs text-slate-600 transition-colors hover:bg-slate-50 hover:text-ufps"
+                                        className="group flex w-full items-center gap-2.5 px-4 py-2 text-left text-xs text-slate-600 transition-colors duration-200 hover:bg-slate-50 hover:text-ufps"
                                     >
-                                        <LogOut className="h-4 w-4" />
+                                        <LogOut className="h-4 w-4 transition-transform duration-200 ease-out-suave group-hover:translate-x-0.5 motion-reduce:transition-none" />
                                         <span>Cerrar Sesión</span>
                                     </button>
                                 </div>
