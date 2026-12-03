@@ -17,6 +17,7 @@ from .services import (
     filtrar_iniciativas,
     generar_csv,
     generar_excel,
+    generar_pdf,
     iniciativas_con_detalle,
     nombre_archivo,
     resumen_informe,
@@ -40,7 +41,7 @@ class CatalogoPublicoView(APIView):
     """
     Catálogo público de iniciativas autorizadas por la coordinación. No requiere sesión:
     se ignora cualquier token para que un visitante con una sesión vencida también lo vea.
-    Filtros: ?q= (nombre, resumen, sector), ?tipo=, ?origen=.
+    Filtros: ?q= (nombre, resumen, resultados, sector, equipo), ?tipo=, ?origen=.
     """
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -52,7 +53,9 @@ class CatalogoPublicoView(APIView):
             qs = qs.filter(
                 Q(nombre__icontains=busqueda)
                 | Q(publicacion_catalogo__resumen_publico__icontains=busqueda)
+                | Q(publicacion_catalogo__resultados__icontains=busqueda)
                 | Q(sector_tecnologico__icontains=busqueda)
+                | Q(equipo__nombre_equipo__icontains=busqueda)
             )
         tipo = (request.query_params.get("tipo") or "").strip()
         if tipo:
@@ -134,7 +137,7 @@ class InformeResumenView(APIView):
 
 
 class InformeExportarView(APIView):
-    """Descarga el informe de iniciativas filtradas: ?formato=csv | xlsx (por defecto xlsx)."""
+    """Descarga el informe de iniciativas filtradas: ?formato=csv | xlsx | pdf (por defecto xlsx)."""
     authentication_classes = [JWTAuthentication]
     permission_classes = [TieneRolPermitido]
     roles_permitidos = ROLES_GESTION_CATALOGO
@@ -142,16 +145,19 @@ class InformeExportarView(APIView):
     FORMATOS = {
         "csv": "text/csv; charset=utf-8",
         "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "pdf": "application/pdf",
     }
 
     def get(self, request):
         formato = (request.query_params.get("formato") or "xlsx").lower()
         if formato not in self.FORMATOS:
-            return Response({"error": "Formato no soportado. Usa csv o xlsx."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": "Formato no soportado. Usa csv, xlsx o pdf."}, status=status.HTTP_400_BAD_REQUEST)
 
         iniciativas = filtrar_iniciativas(request.query_params)
         if formato == "csv":
             contenido = generar_csv(iniciativas)
+        elif formato == "pdf":
+            contenido = generar_pdf(iniciativas, describir_filtros(request.query_params))
         else:
             contenido = generar_excel(iniciativas, describir_filtros(request.query_params))
 
