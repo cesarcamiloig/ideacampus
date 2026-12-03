@@ -210,6 +210,58 @@ class GestionEquiposEmprendedoresTests(APITestCase):
         self.assertFalse(res_miembro.data["equipo"]["es_lider"])
         self.assertEqual(res_miembro.data["equipo"]["lider"]["correo"], "camilo@ufps.edu.co")
 
+    def test_integrante_se_sale_del_equipo_y_queda_desvinculado(self):
+        """Un integrante sale por su cuenta: deja el equipo y sus actividades pendientes pasan al líder."""
+        from datetime import timedelta
+        from django.utils import timezone
+        from gestion_convocatorias.models import NotificacionConvocatoria
+        from gestion_evaluacion.models import Rubrica, SubRubrica
+        from .models import Actividad, PlanTrabajo, Proyecto
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_lider}")
+        self.client.post("/api/equipos/crear/", {
+            "nombre_equipo": "Gennova Team",
+            "id_usuario_lider": self.lider.id_usuario,
+            "id_usuarios": [self.lider.id_usuario, self.miembro1.id_usuario],
+        }, format="json")
+
+        proyecto = Proyecto.objects.get(iniciativa=self.iniciativa_aprobada)
+        hito = SubRubrica.objects.create(
+            rubrica=Rubrica.objects.get(tipo_iniciativa="emprendimiento"),
+            numero_hito=1, nombre="Hito 1", ponderacion="100",
+        )
+        plan = PlanTrabajo.objects.create(proyecto=proyecto, hito=hito)
+        fin = timezone.localdate() + timedelta(days=5)
+        pendiente = Actividad.objects.create(plan_trabajo=plan, responsable=self.miembro1,
+                                             creado_por=self.lider, nombre="Pendiente", fecha_fin=fin)
+        completada = Actividad.objects.create(plan_trabajo=plan, responsable=self.miembro1,
+                                              creado_por=self.lider, nombre="Hecha", fecha_fin=fin,
+                                              estado=Actividad.Estado.COMPLETADA)
+
+        # El líder no puede salirse por su cuenta
+        res = self.client.get("/api/equipos/mi-equipo/")
+        self.assertFalse(res.data["equipo"]["puede_salir"])
+        res = self.client.post("/api/equipos/mi-equipo/salir/")
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # El integrante sí
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_miembro1}")
+        self.assertTrue(self.client.get("/api/equipos/mi-equipo/").data["equipo"]["puede_salir"])
+        res = self.client.post("/api/equipos/mi-equipo/salir/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertEqual(res.data["actividades_reasignadas"], 1)
+
+        self.assertFalse(self.client.get("/api/equipos/mi-equipo/").data["tiene_equipo"])
+        pendiente.refresh_from_db()
+        completada.refresh_from_db()
+        self.assertEqual(pendiente.responsable, self.lider)
+        self.assertEqual(completada.responsable, self.miembro1)  # el historial se conserva
+        self.assertTrue(NotificacionConvocatoria.objects.filter(
+            usuario=self.lider, titulo="Un integrante salió del equipo").exists())
+
+        # Ya fuera del equipo, no hay de dónde salir
+        self.assertEqual(self.client.post("/api/equipos/mi-equipo/salir/").status_code, status.HTTP_404_NOT_FOUND)
+
     def test_actualizar_nombre_equipo(self):
         """Solo el líder puede renombrar el equipo."""
         # Crear equipo

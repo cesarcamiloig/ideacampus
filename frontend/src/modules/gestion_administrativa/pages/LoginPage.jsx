@@ -45,37 +45,27 @@ function FondoCampus() {
   );
 }
 
-// Rueda de carga circular y rayada: un arco de rayitas (no el círculo completo) que gira.
-// El arco cubre ~70 % de la circunferencia (pathLength = 100); el resto queda vacío.
-const RAYAS = 9;
-const RAYA = 4.2;
-const ESPACIO = 3.6;
-const PATRON_RAYAS = [
-  ...Array.from({ length: RAYAS - 1 }, () => [RAYA, ESPACIO]).flat(),
-  RAYA,
-  100 - (RAYAS * RAYA + (RAYAS - 1) * ESPACIO),
-].join(" ");
-
+// Rueda de carga: un arco blanco continuo que gira y, a la vez, se estira y se encoge
 function RuedaCarga() {
   return (
     <div
       className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-ufps/75 backdrop-blur-[2px] animate-desvanecer"
       aria-hidden="true"
     >
-      <svg viewBox="0 0 64 64" className="h-20 w-20 animate-[spin_1.1s_linear_infinite] motion-reduce:animate-none">
+      <svg viewBox="0 0 50 50" className="h-16 w-16 animate-[spin_2s_linear_infinite] motion-reduce:animate-none">
         {/* Riel tenue */}
-        <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="6" />
-        {/* Arco rayado */}
+        <circle cx="25" cy="25" r="20" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="4.5" />
+        {/* Arco continuo animado */}
         <circle
-          cx="32"
-          cy="32"
-          r="26"
+          cx="25"
+          cy="25"
+          r="20"
           fill="none"
           stroke="#ffffff"
-          strokeWidth="6"
-          strokeLinecap="butt"
-          pathLength="100"
-          strokeDasharray={PATRON_RAYAS}
+          strokeWidth="4.5"
+          strokeLinecap="round"
+          strokeDasharray="90 200"
+          className="animate-arco motion-reduce:animate-none"
         />
       </svg>
     </div>

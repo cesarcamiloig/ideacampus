@@ -237,6 +237,86 @@ class CrearEquipoView(APIView):
         }, status=status.HTTP_201_CREATED)
 
 
+def motivo_para_no_salir(equipo, usuario):
+    """
+    Un integrante puede salirse del equipo por su cuenta, salvo:
+    - el líder: el equipo quedaría sin líder (debe disolverlo o que otro asuma el liderazgo);
+    - el titular de la iniciativa: la iniciativa es suya.
+    Devuelve el motivo, o None si puede salir.
+    """
+    if equipo.estudiante_lider.usuario_id == usuario.id_usuario:
+        return "Eres el líder del equipo: para salir, disuélvelo o pide que otro integrante asuma el liderazgo."
+    iniciativa = getattr(equipo, "iniciativa", None)
+    if iniciativa is not None and iniciativa.usuario_id == usuario.id_usuario:
+        return "Eres el titular de la iniciativa del equipo, así que no puedes salirte de él."
+    return None
+
+
+class SalirEquipoView(APIView):
+    """
+    El estudiante se sale de su equipo y queda totalmente desvinculado de él: deja de ser integrante,
+    sus actividades pendientes del plan de trabajo pasan al líder (las completadas se conservan como
+    historial) y se avisa al líder. El cambio queda en la bitácora de la iniciativa (HU-22).
+    """
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [EsEstudiante]
+
+    def post(self, request):
+        estudiante = Estudiante.objects.select_related(
+            'equipo__estudiante_lider__usuario', 'equipo__iniciativa__convocatoria'
+        ).filter(usuario=request.user, equipo__isnull=False).first()
+        if not estudiante:
+            return Response({"error": "No perteneces a ningún equipo."}, status=status.HTTP_404_NOT_FOUND)
+
+        equipo = estudiante.equipo
+        motivo = motivo_para_no_salir(equipo, request.user)
+        if motivo:
+            return Response({"error": motivo}, status=status.HTTP_400_BAD_REQUEST)
+
+        lider = equipo.estudiante_lider.usuario
+        iniciativa = getattr(equipo, "iniciativa", None)
+        proyecto = Proyecto.objects.filter(iniciativa=iniciativa).first() if iniciativa else None
+
+        with transaction.atomic():
+            reasignadas = 0
+            if proyecto:
+                reasignadas = Actividad.objects.filter(
+                    plan_trabajo__proyecto=proyecto,
+                    responsable=request.user,
+                    estado=Actividad.Estado.PENDIENTE,
+                ).update(responsable=lider)
+            estudiante.equipo = None
+            estudiante.save(update_fields=['equipo'])
+
+            if iniciativa and iniciativa.convocatoria:
+                from gestion_convocatorias.models import NotificacionConvocatoria
+                detalle = (
+                    f" Sus {reasignadas} actividad(es) pendiente(s) quedaron a tu cargo." if reasignadas else ""
+                )
+                NotificacionConvocatoria.objects.create(
+                    convocatoria=iniciativa.convocatoria,
+                    usuario=lider,
+                    titulo="Un integrante salió del equipo",
+                    mensaje=f"{request.user.nombre} salió del equipo '{equipo.nombre_equipo}'.{detalle}",
+                    tipo="actualizacion",
+                )
+                NotificacionConvocatoria.objects.create(
+                    convocatoria=iniciativa.convocatoria,
+                    usuario=request.user,
+                    titulo="Saliste del equipo",
+                    mensaje=(
+                        f"Ya no perteneces al equipo '{equipo.nombre_equipo}'. "
+                        "Quedas disponible para integrar otro equipo."
+                    ),
+                    tipo="actualizacion",
+                )
+
+        return Response({
+            "message": f"Saliste del equipo '{equipo.nombre_equipo}'.",
+            "actividades_reasignadas": reasignadas,
+        }, status=status.HTTP_200_OK)
+
+
 class MiEquipoView(APIView):
     """
     Retorna los datos del equipo al que pertenece el estudiante autenticado
@@ -295,6 +375,7 @@ class MiEquipoView(APIView):
                 "radicado": f"UFPS-POST-{ini.fecha_postulacion.year}-{ini.id_iniciativa:04d}" if ini.fecha_postulacion else None,
             }
 
+        motivo_no_salir = motivo_para_no_salir(equipo, request.user)
         return Response({
             "tiene_equipo": True,
             "equipo": {
@@ -302,6 +383,9 @@ class MiEquipoView(APIView):
                 "nombre_equipo": equipo.nombre_equipo,
                 "fecha_creacion": equipo.fecha_creacion.isoformat() if equipo.fecha_creacion else None,
                 "es_lider": es_lider,
+                # Si puede salirse del equipo por su cuenta y, si no, por qué
+                "puede_salir": motivo_no_salir is None,
+                "motivo_no_salir": motivo_no_salir,
                 "iniciativa": iniciativa_data,
                 "lider": {
                     "id_usuario": lider_usuario.id_usuario,
