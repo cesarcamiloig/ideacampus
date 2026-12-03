@@ -45,18 +45,54 @@ function FondoCampus() {
   );
 }
 
+// Rueda de carga tipo serpiente: un trazo con estela da vueltas por el borde del rectángulo rojo,
+// sobre un riel tenue. pathLength="100" permite medir el recorrido en porcentaje del perímetro.
+function SerpienteCarga() {
+  const trazo = {
+    x: 0,
+    y: 0,
+    width: "100%",
+    height: "100%",
+    rx: 22,
+    pathLength: 100,
+    fill: "none",
+    strokeLinecap: "round",
+  };
+  return (
+    <svg
+      className="pointer-events-none absolute -inset-[7px] h-[calc(100%+14px)] w-[calc(100%+14px)] overflow-visible animate-desvanecer"
+      aria-hidden="true"
+    >
+      {/* Riel */}
+      <rect {...trazo} stroke="rgba(255,255,255,0.22)" strokeWidth="3" />
+      {/* Estela: más larga y tenue */}
+      <rect
+        {...trazo}
+        stroke="rgba(255,255,255,0.4)"
+        strokeWidth="3.5"
+        strokeDasharray="30 70"
+        className="animate-serpiente motion-reduce:animate-none"
+      />
+      {/* Cabeza: corta, brillante y adelantada a la estela */}
+      <rect
+        {...trazo}
+        stroke="#ffffff"
+        strokeWidth="4"
+        strokeDasharray="14 86"
+        className="animate-serpiente drop-shadow-[0_0_6px_rgba(255,255,255,0.9)] motion-reduce:animate-none"
+        style={{ animationDelay: "-0.26s" }}
+      />
+    </svg>
+  );
+}
+
 function LoginCard({ status, errorMessage, googleButtonRef, rolSeleccionado, setRolSeleccionado, onVerCatalogo }) {
   const conectando = status === "loading";
   return (
-    // El marco de 3px es el carril del anillo de carga: mientras se conecta, un destello blanco
-    // gira alrededor del formulario (en vez del texto "Conectando...")
-    <div className="relative z-10 overflow-hidden rounded-[1.2rem] p-[3px] shadow-[0_32px_80px_rgba(2,6,23,0.45)]">
-      {conectando && (
-        <span
-          className="absolute left-1/2 top-1/2 aspect-square w-[200%] -translate-x-1/2 -translate-y-1/2 animate-[spin_1.1s_linear_infinite] bg-[conic-gradient(from_0deg,transparent_0deg,transparent_230deg,rgba(255,255,255,0.35)_290deg,#ffffff_350deg,transparent_360deg)] motion-reduce:animate-none motion-reduce:bg-white/70"
-          aria-hidden="true"
-        />
-      )}
+    // Mientras se conecta, una "serpiente" blanca recorre el borde de toda la tarjeta roja
+    // (en vez del texto "Conectando...")
+    <div className="relative z-10 rounded-2xl shadow-[0_32px_80px_rgba(2,6,23,0.45)]">
+      {conectando && <SerpienteCarga />}
     <main
       className={`relative flex w-[min(88vw,366px)] flex-col items-center rounded-2xl border border-white/20 bg-ufps/95 px-6 pb-6 pt-7 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-sm transition-opacity duration-300 sm:w-[430px] sm:px-11 sm:pb-7 sm:pt-9 ${
         conectando ? "[&>*:not(header)]:opacity-60" : ""
