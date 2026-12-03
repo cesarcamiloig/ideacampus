@@ -210,6 +210,58 @@ class GestionEquiposEmprendedoresTests(APITestCase):
         self.assertFalse(res_miembro.data["equipo"]["es_lider"])
         self.assertEqual(res_miembro.data["equipo"]["lider"]["correo"], "camilo@ufps.edu.co")
 
+    def test_integrante_se_sale_del_equipo_y_queda_desvinculado(self):
+        """Un integrante sale por su cuenta: deja el equipo y sus actividades pendientes pasan al líder."""
+        from datetime import timedelta
+        from django.utils import timezone
+        from gestion_convocatorias.models import NotificacionConvocatoria
+        from gestion_evaluacion.models import Rubrica, SubRubrica
+        from .models import Actividad, PlanTrabajo, Proyecto
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_lider}")
+        self.client.post("/api/equipos/crear/", {
+            "nombre_equipo": "Gennova Team",
+            "id_usuario_lider": self.lider.id_usuario,
+            "id_usuarios": [self.lider.id_usuario, self.miembro1.id_usuario],
+        }, format="json")
+
+        proyecto = Proyecto.objects.get(iniciativa=self.iniciativa_aprobada)
+        hito = SubRubrica.objects.create(
+            rubrica=Rubrica.objects.get(tipo_iniciativa="emprendimiento"),
+            numero_hito=1, nombre="Hito 1", ponderacion="100",
+        )
+        plan = PlanTrabajo.objects.create(proyecto=proyecto, hito=hito)
+        fin = timezone.localdate() + timedelta(days=5)
+        pendiente = Actividad.objects.create(plan_trabajo=plan, responsable=self.miembro1,
+                                             creado_por=self.lider, nombre="Pendiente", fecha_fin=fin)
+        completada = Actividad.objects.create(plan_trabajo=plan, responsable=self.miembro1,
+                                              creado_por=self.lider, nombre="Hecha", fecha_fin=fin,
+                                              estado=Actividad.Estado.COMPLETADA)
+
+        # El líder no puede salirse por su cuenta
+        res = self.client.get("/api/equipos/mi-equipo/")
+        self.assertFalse(res.data["equipo"]["puede_salir"])
+        res = self.client.post("/api/equipos/mi-equipo/salir/")
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # El integrante sí
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_miembro1}")
+        self.assertTrue(self.client.get("/api/equipos/mi-equipo/").data["equipo"]["puede_salir"])
+        res = self.client.post("/api/equipos/mi-equipo/salir/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertEqual(res.data["actividades_reasignadas"], 1)
+
+        self.assertFalse(self.client.get("/api/equipos/mi-equipo/").data["tiene_equipo"])
+        pendiente.refresh_from_db()
+        completada.refresh_from_db()
+        self.assertEqual(pendiente.responsable, self.lider)
+        self.assertEqual(completada.responsable, self.miembro1)  # el historial se conserva
+        self.assertTrue(NotificacionConvocatoria.objects.filter(
+            usuario=self.lider, titulo="Un integrante salió del equipo").exists())
+
+        # Ya fuera del equipo, no hay de dónde salir
+        self.assertEqual(self.client.post("/api/equipos/mi-equipo/salir/").status_code, status.HTTP_404_NOT_FOUND)
+
     def test_actualizar_nombre_equipo(self):
         """Solo el líder puede renombrar el equipo."""
         # Crear equipo
@@ -458,6 +510,8 @@ class AsignacionEvaluadorProyectoTests(APITestCase):
         )
         UsuarioRol.objects.create(usuario=coordinador, rol=rol_coordinador, estado="activo")
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {generar_token(coordinador, 'coordinador')}")
+        # El coordinador solo gestiona los proyectos que tiene a cargo
+        Proyecto.objects.filter(pk=self.proyecto.pk).update(coordinador=coordinador)
 
         # Sin evaluador todavía
         res = self.client.get(self.url)
@@ -484,6 +538,7 @@ class AsignacionEvaluadorProyectoTests(APITestCase):
             nombre="Otra iniciativa", tipo="innovacion", origen_academico="asignatura", estado="aprobada",
         )
         otro = Proyecto.objects.get(iniciativa=otra)
+        Proyecto.objects.filter(pk=otro.pk).update(coordinador=coordinador)
         res = self.client.patch(
             f"/api/proyectos/{otro.id_proyecto}/evaluador/", {"id_evaluador": self.evaluador.id_usuario}, format="json"
         )
@@ -614,6 +669,8 @@ class AsignacionTutorProyectoTests(APITestCase):
             estado="aprobada",
         )
         self.proyecto = Proyecto.objects.get(iniciativa=self.iniciativa_aprobada)
+        # Al aprobar se elige el coordinador a cargo: solo él ve y gestiona la iniciativa
+        Proyecto.objects.filter(pk=self.proyecto.pk).update(coordinador=self.coordinador)
         self.url = f"/api/proyectos/{self.proyecto.id_proyecto}/tutor/"
 
     def test_listado_tutores_disponibles_solo_activos(self):
@@ -858,6 +915,8 @@ class AsignarMentorProyectoTests(APITestCase):
         )
         # El signal o service crea el Proyecto al aprobarse la iniciativa
         self.proyecto = Proyecto.objects.get(iniciativa=self.iniciativa)
+        # Al aprobar se elige el coordinador a cargo: solo él ve y gestiona la iniciativa
+        Proyecto.objects.filter(pk=self.proyecto.pk).update(coordinador=self.coordinador)
 
     def test_listar_mentores_disponibles(self):
         """El coordinador puede listar mentores activos; excluye inactivos."""
@@ -1401,7 +1460,7 @@ class EmprendimientosMadurezMaximaTests(APITestCase):
     2. Que excluye correctamente los que están en niveles inferiores (M0-M8) o sin madurez registrada.
     3. Que maneja correctamente lista vacía (200 OK con []).
     4. Que valida el control de acceso: 401 a anónimos y 403 a roles no autorizados (estudiante, mentor).
-    5. Que permite el acceso exitoso a roles autorizados (coordinador, tutor, dirección, admin).
+    5. Que permite el acceso exitoso a roles autorizados (coordinador, dirección, admin) y no al tutor.
     """
 
     def setUp(self):
@@ -1713,15 +1772,15 @@ class EmprendimientosMadurezMaximaTests(APITestCase):
 
     def test_roles_autorizados_200_ok(self):
         """
-        HU-13: Valida que los roles autorizados (Tutor, Dirección del Programa, Administrador, Coordinador)
-        puedan consultar exitosamente el listado con código 200 OK.
+        HU-13: Valida que los roles autorizados (Dirección del Programa, Administrador, Coordinador)
+        puedan consultar exitosamente el listado con código 200 OK. El tutor ya no tiene acceso.
         """
         url = "/api/emprendimientos/madurez-maxima/"
 
-        # 1. Acceso de Tutor
+        # 1. El tutor no consulta Propiedad Intelectual
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_tutor}")
         res_tutor = self.client.get(url)
-        self.assertEqual(res_tutor.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_tutor.status_code, status.HTTP_403_FORBIDDEN)
 
         # 2. Acceso de Dirección del Programa
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_direccion}")

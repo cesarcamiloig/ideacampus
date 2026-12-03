@@ -3,9 +3,6 @@ from gestion_administrativa.authentication import JWTAuthentication
 
 class JWTAuthenticationRubricas(JWTAuthentication):
     """
-    Igual que JWTAuthentication, pero declara el header WWW-Authenticate para que
-    DRF responda 401 (y no 403) cuando la petición llega sin token.
+    Igual que JWTAuthentication (que ya declara el header WWW-Authenticate y responde 401
+    sin token). Se conserva el nombre porque lo usan las vistas de rúbricas.
     """
-
-    def authenticate_header(self, request):
-        return 'Bearer realm="api"'

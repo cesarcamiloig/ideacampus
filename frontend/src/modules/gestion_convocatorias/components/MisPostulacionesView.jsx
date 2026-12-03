@@ -157,7 +157,7 @@ export default function MisPostulacionesView({ onNuevaPostulacion }) {
                   <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
                     <div className="flex gap-1">
                       <dt className="text-slate-500">Convocatoria:</dt>
-                      <dd className="font-semibold text-slate-800">{post.convocatoria?.nombre}</dd>
+                      <dd className="font-semibold text-slate-800">{post.convocatoria?.nombre || "—"}</dd>
                     </div>
                     <div className="flex items-center gap-1">
                       <dt className="flex items-center gap-1 text-slate-500">
@@ -171,7 +171,7 @@ export default function MisPostulacionesView({ onNuevaPostulacion }) {
                     </div>
                     <div className="flex gap-1">
                       <dt className="text-slate-500">Etapa:</dt>
-                      <dd className="font-bold text-ufps">{post.iniciativa?.trl_inicial}</dd>
+                      <dd className="font-bold text-ufps">{post.iniciativa?.trl_inicial || "—"}</dd>
                     </div>
                     <div className="flex gap-1">
                       <dt className="text-slate-500">Archivos:</dt>

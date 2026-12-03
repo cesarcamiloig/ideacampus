@@ -51,7 +51,7 @@ class EsGestorOAcademico(TieneRolPermitido):
     """
     HU-13: Permiso de acceso para consultar emprendimientos en nivel máximo de madurez
     elegibles para propiedad intelectual y patentes.
-    Permitido a roles de gestión y supervisión: Dirección del Programa, Coordinador, Administrador y Tutores.
+    Permitido a roles de gestión y supervisión: Dirección del Programa, Coordinador y Administrador.
     """
     roles_permitidos = (
         "admin",
@@ -61,6 +61,4 @@ class EsGestorOAcademico(TieneRolPermitido):
         "direccion_del_programa",
         "direccion",
         "Direccion",
-        "tutor",
-        "Tutor",
     )

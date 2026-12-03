@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, ClipboardCheck, Loader2, Plus, Save, Send } from "lucide-react";
+import { ArrowRight, ChevronDown, ClipboardCheck, FilePen, Loader2, Plus, Save, Send, TriangleAlert } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
 import { DocumentoAdjunto } from "../components/EvidenciasCargadasPanel";
+import ActualizarEvidenciaPanel from "../components/ActualizarEvidenciaPanel";
 import {
+  AvisoPanel,
   BOTON_PRIMARIO,
   BOTON_SECUNDARIO,
+  BOTON_SECUNDARIO_SM,
   CAMPO,
+  ENTRADA,
+  cascada,
   Cargando,
   DISTINTIVO_BASE,
   EncabezadoPagina,
@@ -21,6 +26,7 @@ import {
   Colapsable,
 } from "../../../components/ui";
 import {
+  avisarAvanceActualizado,
   getProyectosAvance,
   getTrayectoria,
   registrarAvance,
@@ -104,6 +110,99 @@ function ActividadEvidencia({ evidencia }) {
   );
 }
 
+// Actividades del plan a las que les falta registrar el avance (las marca el backend con falta_registro)
+function actividadesPendientes(etapa) {
+  return (etapa.actividades || []).filter((a) => a.falta_registro);
+}
+
+function motivoPendiente(actividad) {
+  return actividad.tiene_evidencia
+    ? "Tiene evidencia publicada: falta registrar el avance"
+    : "Falta publicar la evidencia y registrar el avance";
+}
+
+function esVencida(actividad) {
+  if (!actividad.fecha_fin) return false;
+  return new Date(`${actividad.fecha_fin}T23:59:59`) < new Date();
+}
+
+function ListaPendientes({ actividades, etapaNombre, onIrEtapa }) {
+  return (
+    <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+      {actividades.map((actividad, i) => (
+        <li
+          key={actividad.id}
+          className={`flex flex-col gap-2 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between ${ENTRADA}`}
+          style={cascada(i)}
+        >
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-ufps ring-1 ring-ufps">
+              <TriangleAlert className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="break-words text-sm font-semibold text-slate-900">{actividad.nombre}</p>
+              <p className="text-xs text-slate-600">
+                {motivoPendiente(actividad)}
+                {etapaNombre && <> · {etapaNombre}</>}
+              </p>
+              {actividad.fecha_fin && (
+                <p className={`text-xs ${esVencida(actividad) ? "font-semibold text-ufps" : "text-slate-500"}`}>
+                  {esVencida(actividad) ? "Venció el" : "Vence el"} {formatFecha(`${actividad.fecha_fin}T00:00:00`)}
+                </p>
+              )}
+            </div>
+          </div>
+          {onIrEtapa && (
+            <button type="button" onClick={onIrEtapa} className={`${BOTON_SECUNDARIO_SM} shrink-0 self-start sm:self-center`}>
+              Ir a la etapa
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Resumen de todas las etapas: qué actividades no tienen todavía su registro de avance
+function ResumenPendientes({ etapas, esTutor, onIrEtapa }) {
+  const grupos = etapas
+    .map((etapa) => ({ etapa, actividades: actividadesPendientes(etapa) }))
+    .filter((g) => g.actividades.length > 0);
+  const total = grupos.reduce((n, g) => n + g.actividades.length, 0);
+  if (total === 0) return null;
+
+  return (
+    <section className={`${TARJETA} overflow-hidden ${ENTRADA}`} aria-labelledby="titulo-pendientes">
+      <header className="flex items-start gap-3 border-b border-slate-200 bg-superficie-alta px-5 py-4 sm:px-6">
+        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ufps text-white">
+          <TriangleAlert className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h2 id="titulo-pendientes" className="text-base font-semibold text-slate-900">
+            {total} {total === 1 ? "actividad sin registro de avance" : "actividades sin registro de avance"}
+          </h2>
+          <p className="text-sm text-slate-600">
+            {esTutor
+              ? "El equipo aún no registra el avance de estas actividades."
+              : "Publica su evidencia y registra el avance en su etapa para que tu tutor pueda revisarlo."}
+          </p>
+        </div>
+      </header>
+      <div className="space-y-4 p-5 sm:p-6">
+        {grupos.map(({ etapa, actividades }) => (
+          <div key={etapa.id} className="space-y-2">
+            <p className={ROTULO}>
+              Etapa {etapa.numero_hito}: {etapa.nombre}
+            </p>
+            <ListaPendientes actividades={actividades} onIrEtapa={() => onIrEtapa(etapa.id)} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function CampoTexto({ id, titulo, ayuda, valor, error, onChange, rows = 2 }) {
   return (
     <div className="space-y-1">
@@ -163,6 +262,7 @@ function FormularioRegistro({ proyectoId, etapa, onGuardado, onCancelar, onError
         dificultades: datos.dificultades.trim(),
         riesgos: datos.riesgos.trim(),
       });
+      avisarAvanceActualizado();
       await onGuardado();
     } catch (err) {
       if (onErrorSesion(err)) return;
@@ -304,6 +404,14 @@ function FormularioRevision({ registroId, onGuardado, onCancelar, onErrorSesion 
 
 function RegistroAvance({ registro, esTutor, onActualizado, onErrorSesion }) {
   const [revisando, setRevisando] = useState(false);
+  const [actualizandoEvidencia, setActualizandoEvidencia] = useState(false);
+  const [aviso, setAviso] = useState(null);
+  const observado = registro.estado_validacion === "observado";
+  // La revisión vigente es la más reciente (el backend las entrega de la más nueva a la más antigua)
+  const ultimaRevision = registro.retroalimentaciones[0];
+  const observaciones = [ultimaRevision?.errores, ultimaRevision?.recomendaciones, ultimaRevision?.comentario]
+    .filter(Boolean)
+    .join("\n\n");
 
   return (
     <li className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
@@ -352,6 +460,42 @@ function RegistroAvance({ registro, esTutor, onActualizado, onErrorSesion }) {
         </div>
       )}
 
+      {!esTutor && observado && (
+        <div className={`flex flex-col gap-3 rounded-xl border border-ufps bg-white p-4 sm:flex-row sm:items-center sm:justify-between ${ENTRADA}`}>
+          <div className="flex min-w-0 items-start gap-2.5">
+            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-ufps" aria-hidden="true" />
+            <p className="text-sm text-slate-700">
+              <strong className="font-semibold text-slate-900">Tu tutor pidió cambios.</strong> Corrige la evidencia según
+              sus observaciones; él recibirá un aviso para revisarla de nuevo.
+            </p>
+          </div>
+          <button type="button" onClick={() => setActualizandoEvidencia(true)} className={`${BOTON_PRIMARIO} shrink-0`}>
+            <FilePen className="h-4 w-4" aria-hidden="true" />
+            Actualizar evidencia
+          </button>
+        </div>
+      )}
+
+      <AvisoPanel aviso={aviso} onCerrar={() => setAviso(null)} />
+
+      {actualizandoEvidencia && (
+        <ActualizarEvidenciaPanel
+          evidencias={registro.evidencias}
+          observaciones={observaciones}
+          onClose={() => setActualizandoEvidencia(false)}
+          onActualizada={async () => {
+            setActualizandoEvidencia(false);
+            setAviso({
+              tipo: "exito",
+              titulo: "Evidencia actualizada",
+              detalle: "Tu tutor recibió un aviso para revisar de nuevo el avance.",
+            });
+            avisarAvanceActualizado();
+            await onActualizado();
+          }}
+        />
+      )}
+
       {esTutor && (revisando ? (
         <FormularioRevision
           registroId={registro.id}
@@ -375,9 +519,10 @@ function RegistroAvance({ registro, esTutor, onActualizado, onErrorSesion }) {
 function EtapaTrayectoria({ etapa, proyectoId, esTutor, abierta, onAlternar, onActualizado, onErrorSesion }) {
   const [registrando, setRegistrando] = useState(false);
   const hayEvidencia = etapa.evidencias.length > 0;
+  const pendientes = actividadesPendientes(etapa);
 
   return (
-    <li className={`${TARJETA} overflow-hidden`}>
+    <li id={`etapa-${etapa.id}`} className={`${TARJETA} scroll-mt-6 overflow-hidden`}>
       <button
         type="button"
         onClick={onAlternar}
@@ -395,7 +540,13 @@ function EtapaTrayectoria({ etapa, proyectoId, esTutor, abierta, onAlternar, onA
             </p>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2 pl-10 sm:pl-0">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 pl-10 sm:pl-0">
+          {pendientes.length > 0 && (
+            <span className={`${DISTINTIVO_BASE} ${TONOS_DISTINTIVO.alerta}`} title="Actividades sin registro de avance">
+              <TriangleAlert className="h-3.5 w-3.5" aria-hidden="true" />
+              {pendientes.length} sin registro
+            </span>
+          )}
           <EstadoValidacion estado={etapa.estado_validacion} />
           <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform duration-300 ease-out-suave motion-reduce:transition-none ${abierta ? "rotate-180" : ""}`} aria-hidden="true" />
         </div>
@@ -403,6 +554,16 @@ function EtapaTrayectoria({ etapa, proyectoId, esTutor, abierta, onAlternar, onA
 
       <Colapsable abierto={abierta} className="space-y-6 border-t border-slate-200 p-5 sm:p-6">
           {etapa.descripcion && <p className="text-sm leading-relaxed text-slate-600">{etapa.descripcion}</p>}
+
+          {pendientes.length > 0 && (
+            <div className="space-y-2">
+              <h4 className={`${ROTULO} flex items-center gap-1.5 text-ufps`}>
+                <TriangleAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                Actividades sin registro de avance ({pendientes.length})
+              </h4>
+              <ListaPendientes actividades={pendientes} />
+            </div>
+          )}
 
           <div className="space-y-2">
             <h4 className={ROTULO}>Evidencia publicada</h4>
@@ -603,6 +764,17 @@ export default function AvanceProyectoPage({ rol }) {
           <p className="text-center text-sm text-slate-500">La rúbrica de este tipo de iniciativa aún no tiene etapas definidas.</p>
         </Tarjeta>
       ) : trayectoria ? (
+        <>
+        <ResumenPendientes
+          etapas={trayectoria.etapas}
+          esTutor={esTutor}
+          onIrEtapa={(id) => {
+            setEtapaAbierta(id);
+            requestAnimationFrame(() =>
+              document.getElementById(`etapa-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })
+            );
+          }}
+        />
         <ol className="space-y-4">
           {trayectoria.etapas.map((etapa) => (
             <EtapaTrayectoria
@@ -617,6 +789,7 @@ export default function AvanceProyectoPage({ rol }) {
             />
           ))}
         </ol>
+        </>
       ) : null}
     </div>
   );

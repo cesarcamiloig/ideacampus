@@ -28,6 +28,7 @@ from .services import (
     proyectos_del_estudiante,
     proyectos_del_tutor,
     consultar_emprendimientos_madurez_maxima,
+    es_proyecto_ajeno_al_coordinador,
 )
 from .trazabilidad import obtener_trayectoria
 from .serializers import (
@@ -237,6 +238,86 @@ class CrearEquipoView(APIView):
         }, status=status.HTTP_201_CREATED)
 
 
+def motivo_para_no_salir(equipo, usuario):
+    """
+    Un integrante puede salirse del equipo por su cuenta, salvo:
+    - el líder: el equipo quedaría sin líder (debe disolverlo o que otro asuma el liderazgo);
+    - el titular de la iniciativa: la iniciativa es suya.
+    Devuelve el motivo, o None si puede salir.
+    """
+    if equipo.estudiante_lider.usuario_id == usuario.id_usuario:
+        return "Eres el líder del equipo: para salir, disuélvelo o pide que otro integrante asuma el liderazgo."
+    iniciativa = getattr(equipo, "iniciativa", None)
+    if iniciativa is not None and iniciativa.usuario_id == usuario.id_usuario:
+        return "Eres el titular de la iniciativa del equipo, así que no puedes salirte de él."
+    return None
+
+
+class SalirEquipoView(APIView):
+    """
+    El estudiante se sale de su equipo y queda totalmente desvinculado de él: deja de ser integrante,
+    sus actividades pendientes del plan de trabajo pasan al líder (las completadas se conservan como
+    historial) y se avisa al líder. El cambio queda en la bitácora de la iniciativa (HU-22).
+    """
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [EsEstudiante]
+
+    def post(self, request):
+        estudiante = Estudiante.objects.select_related(
+            'equipo__estudiante_lider__usuario', 'equipo__iniciativa__convocatoria'
+        ).filter(usuario=request.user, equipo__isnull=False).first()
+        if not estudiante:
+            return Response({"error": "No perteneces a ningún equipo."}, status=status.HTTP_404_NOT_FOUND)
+
+        equipo = estudiante.equipo
+        motivo = motivo_para_no_salir(equipo, request.user)
+        if motivo:
+            return Response({"error": motivo}, status=status.HTTP_400_BAD_REQUEST)
+
+        lider = equipo.estudiante_lider.usuario
+        iniciativa = getattr(equipo, "iniciativa", None)
+        proyecto = Proyecto.objects.filter(iniciativa=iniciativa).first() if iniciativa else None
+
+        with transaction.atomic():
+            reasignadas = 0
+            if proyecto:
+                reasignadas = Actividad.objects.filter(
+                    plan_trabajo__proyecto=proyecto,
+                    responsable=request.user,
+                    estado=Actividad.Estado.PENDIENTE,
+                ).update(responsable=lider)
+            estudiante.equipo = None
+            estudiante.save(update_fields=['equipo'])
+
+            if iniciativa and iniciativa.convocatoria:
+                from gestion_convocatorias.models import NotificacionConvocatoria
+                detalle = (
+                    f" Sus {reasignadas} actividad(es) pendiente(s) quedaron a tu cargo." if reasignadas else ""
+                )
+                NotificacionConvocatoria.objects.create(
+                    convocatoria=iniciativa.convocatoria,
+                    usuario=lider,
+                    titulo="Un integrante salió del equipo",
+                    mensaje=f"{request.user.nombre} salió del equipo '{equipo.nombre_equipo}'.{detalle}",
+                    tipo="actualizacion",
+                )
+                NotificacionConvocatoria.objects.create(
+                    convocatoria=iniciativa.convocatoria,
+                    usuario=request.user,
+                    titulo="Saliste del equipo",
+                    mensaje=(
+                        f"Ya no perteneces al equipo '{equipo.nombre_equipo}'. "
+                        "Quedas disponible para integrar otro equipo."
+                    ),
+                    tipo="actualizacion",
+                )
+
+        return Response({
+            "message": f"Saliste del equipo '{equipo.nombre_equipo}'.",
+            "actividades_reasignadas": reasignadas,
+        }, status=status.HTTP_200_OK)
+
+
 class MiEquipoView(APIView):
     """
     Retorna los datos del equipo al que pertenece el estudiante autenticado
@@ -295,6 +376,7 @@ class MiEquipoView(APIView):
                 "radicado": f"UFPS-POST-{ini.fecha_postulacion.year}-{ini.id_iniciativa:04d}" if ini.fecha_postulacion else None,
             }
 
+        motivo_no_salir = motivo_para_no_salir(equipo, request.user)
         return Response({
             "tiene_equipo": True,
             "equipo": {
@@ -302,6 +384,9 @@ class MiEquipoView(APIView):
                 "nombre_equipo": equipo.nombre_equipo,
                 "fecha_creacion": equipo.fecha_creacion.isoformat() if equipo.fecha_creacion else None,
                 "es_lider": es_lider,
+                # Si puede salirse del equipo por su cuenta y, si no, por qué
+                "puede_salir": motivo_no_salir is None,
+                "motivo_no_salir": motivo_no_salir,
                 "iniciativa": iniciativa_data,
                 "lider": {
                     "id_usuario": lider_usuario.id_usuario,
@@ -624,6 +709,8 @@ class AsignarEvaluadorView(APIView):
         proyecto = Proyecto.objects.select_related('evaluador').filter(pk=id_proyecto).first()
         if proyecto is None:
             return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
+        if es_proyecto_ajeno_al_coordinador(request.user, proyecto):
+            return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
         evaluador = proyecto.evaluador
         return Response(
             {
@@ -639,6 +726,8 @@ class AsignarEvaluadorView(APIView):
     def patch(self, request, id_proyecto):
         proyecto = Proyecto.objects.exclude(estado=Proyecto.Estado.CANCELADO).filter(pk=id_proyecto).first()
         if proyecto is None:
+            return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
+        if es_proyecto_ajeno_al_coordinador(request.user, proyecto):
             return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
 
         if 'id_evaluador' not in request.data:
@@ -719,6 +808,8 @@ class AsignarTutorView(APIView):
         )
         if proyecto is None:
             return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
+        if es_proyecto_ajeno_al_coordinador(request.user, proyecto):
+            return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
 
         # Regla de negocio HU-05: Solo se pueden asignar tutores a iniciativas validadas / aprobadas
         ESTADOS_VALIDADOS = ("aprobada", "aceptada", "validada")
@@ -772,7 +863,7 @@ class AsignarTutorView(APIView):
                 tipo="compromiso_tutoria",
                 prioridad="alta",
                 fecha_vencimiento=timezone.now() + timedelta(days=7),
-                modulo_destino="acompanamiento",
+                modulo_destino="tutorias",
             )
 
             # Notificación institucional al estudiante autor/líder
@@ -924,6 +1015,9 @@ class MentoresDisponiblesView(APIView):
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
+        if proyecto_id and es_proyecto_ajeno_al_coordinador(request.user, proyecto_id):
+            return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
+
         mentores = obtener_mentores_disponibles(id_proyecto=proyecto_id)
         serializer = MentorDisponibleSerializer(mentores, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -942,12 +1036,17 @@ class AsignarMentorProyectoView(APIView):
         data = request.data.copy() if hasattr(request.data, "copy") else dict(request.data)
         if id_proyecto is not None:
             data["id_proyecto"] = id_proyecto
+        # Antes de validar: un proyecto ajeno al coordinador no revela nada
+        if id_proyecto is not None and es_proyecto_ajeno_al_coordinador(request.user, id_proyecto):
+            return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
 
         serializer = AsignarMentorSerializer(data=data)
         serializer.is_valid(raise_exception=True)
 
         id_proy = serializer.validated_data["id_proyecto"]
         id_ment = serializer.validated_data["id_mentor"]
+        if es_proyecto_ajeno_al_coordinador(request.user, id_proy):
+            return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
 
         asignacion, fue_creado = asignar_mentor_a_proyecto(
             id_proyecto=id_proy,
@@ -994,6 +1093,9 @@ class DesasignarMentorProyectoView(APIView):
                 {"error": "'id_proyecto' e 'id_mentor' deben ser números enteros válidos."},
                 status=status.HTTP_400_BAD_REQUEST
             )
+
+        if es_proyecto_ajeno_al_coordinador(request.user, target_proyecto):
+            return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
 
         asignacion = desasignar_mentor_de_proyecto(
             id_proyecto=target_proyecto,
@@ -1104,8 +1206,8 @@ class EmprendimientosMadurezMaximaView(APIView):
     Seguridad y RBAC:
     - Autenticación obligatoria mediante JWT (JWTAuthentication).
     - Acceso restringido a roles de gestión y supervisión académica:
-      'admin', 'coordinador', 'direccion_del_programa', 'direccion', 'tutor'.
-    - Rechazo con 401 a usuarios anónimos y 403 a roles no autorizados (estudiante, mentor).
+      'admin', 'coordinador', 'direccion_del_programa', 'direccion'.
+    - Rechazo con 401 a usuarios anónimos y 403 a roles no autorizados (estudiante, mentor, tutor).
 
     Optimización:
     - Utiliza consultas optimizadas con select_related y prefetch_related para evitar N+1.
@@ -1120,8 +1222,6 @@ class EmprendimientosMadurezMaximaView(APIView):
         "direccion_del_programa",
         "direccion",
         "Direccion",
-        "tutor",
-        "Tutor",
     )
 
     def get(self, request):

@@ -5,6 +5,11 @@ from .models import Usuario, UsuarioRol
 
 
 class JWTAuthentication(BaseAuthentication):
+    def authenticate_header(self, request):
+        # Declarar el esquema hace que DRF responda 401 (y no 403) sin token o con el token
+        # vencido: así el frontend sabe que debe volver al inicio de sesión
+        return 'Bearer realm="api"'
+
     def authenticate(self, request):
         auth_header = request.headers.get("Authorization")
         if not auth_header or not auth_header.startswith("Bearer "):

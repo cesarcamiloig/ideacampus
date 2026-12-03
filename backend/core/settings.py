@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 try:
@@ -12,12 +13,27 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / '../.env')
 load_dotenv()
 
-SECRET_KEY = os.getenv(
-    'DJANGO_SECRET_KEY',
-    'django-insecure-dhc*!sdse9(tmg8u6-bq5&v-vc9r(o81k%qd+=1&axqd=a3i$z'
-)
+# DEBUG apagado por defecto: en desarrollo se enciende con DJANGO_DEBUG=True en el .env
+DEBUG = os.getenv('DJANGO_DEBUG', 'False').lower() in ('true', '1', 'yes')
 
-DEBUG = os.getenv('DJANGO_DEBUG', 'True').lower() in ('true', '1', 'yes')
+
+def secreto(nombre, respaldo_desarrollo):
+    """
+    Lee un secreto del entorno. En desarrollo (DEBUG) hay un respaldo para poder arrancar sin
+    configurarlo; en producción es obligatorio, para no usar nunca un valor publicado en el repo.
+    """
+    valor = os.getenv(nombre)
+    if valor:
+        return valor
+    if DEBUG:
+        return respaldo_desarrollo
+    raise ImproperlyConfigured(
+        f"Falta la variable de entorno {nombre}. En producción es obligatoria "
+        "(genera un valor largo y aleatorio y configúralo en el servidor)."
+    )
+
+
+SECRET_KEY = secreto('DJANGO_SECRET_KEY', 'solo-desarrollo-django-secret-key-no-usar-en-produccion')
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -78,7 +94,7 @@ SOCIALACCOUNT_PROVIDERS = {
 }
 
 # JWT SETTINGS
-JWT_SECRET = os.getenv("JWT_KEY") or "ideacampus-dev-jwt-insecure-secret-key-32b"
+JWT_SECRET = secreto("JWT_KEY", "solo-desarrollo-jwt-secret-key-no-usar-en-produccion")
 JWT_ALGORITHM = "HS256"
 JWT_EXP_DELTA_HOURS = 24
 
@@ -334,3 +350,18 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
     path('admin/', admin.site.urls),
     path('api/', include('gestion_administrativa.urls')),
 ] """
+
+
+# ---------------------------------------------------------------------------
+# Seguridad en producción (DEBUG apagado): solo HTTPS y cookies seguras
+# ---------------------------------------------------------------------------
+if not DEBUG:
+    # Render (y otros) terminan el HTTPS en un proxy y avisan con X-Forwarded-Proto
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = os.getenv('DJANGO_SECURE_SSL_REDIRECT', 'True').lower() in ('true', '1', 'yes')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # HSTS obliga a los navegadores a usar siempre HTTPS. Se activa a propósito con
+    # DJANGO_HSTS_SECONDS (p. ej. 3600 para probar y luego 31536000), porque no se puede deshacer
+    # fácilmente en los navegadores que ya lo recibieron.
+    SECURE_HSTS_SECONDS = int(os.getenv('DJANGO_HSTS_SECONDS', '0'))

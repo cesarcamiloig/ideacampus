@@ -58,6 +58,10 @@ class CatalogoBaseTests(APITestCase):
         self.pendiente = crear_iniciativa("App de tutorías", "pendiente", tipo="innovacion", origen="semillero")
         self.rechazada = crear_iniciativa("Marketplace", "rechazada", convocatoria=self.otra_convocatoria)
 
+        # Al aprobar se elige el coordinador a cargo del proyecto
+        from gestion_emprendimiento_2.models import Proyecto
+        Proyecto.objects.filter(iniciativa=self.aprobada).update(coordinador=self.coordinador)
+
         lider = Estudiante.objects.create(usuario=self.estudiante)
         equipo = EquipoEmprendedor.objects.create(
             nombre_equipo="AgroTeam", estudiante_lider=lider, iniciativa=self.aprobada
@@ -170,9 +174,9 @@ class GestionCatalogoTests(CatalogoBaseTests):
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("resumen_publico", res.data)
 
+        # Una pendiente no tiene proyecto ni coordinador: no es del coordinador y no la encuentra
         res = self.publicar(self.pendiente)
-        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("publicada", res.data)
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
         self.assertFalse(PublicacionCatalogo.objects.exists())
 
     def test_se_puede_guardar_un_borrador_sin_publicar(self):
@@ -184,10 +188,16 @@ class GestionCatalogoTests(CatalogoBaseTests):
     def test_no_se_puede_crear_borrador_en_iniciativa_no_aprobada(self):
         for iniciativa in (self.pendiente, self.rechazada):
             res = self.publicar(iniciativa, publicada=False, resumen_publico="Borrador no permitido")
-            self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
-            self.assertIn("publicada", res.data)
+            self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(PublicacionCatalogo.objects.count(), 0)
 
+        Iniciativa.objects.filter(pk=self.aprobada.pk).update(estado="pendiente")
+        res_borrador = self.publicar(self.aprobada, publicada=False, resumen_publico="Borrador no permitido")
+        self.assertEqual(res_borrador.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("publicada", res_borrador.data)
+        self.assertEqual(PublicacionCatalogo.objects.count(), 0)
+
+        Iniciativa.objects.filter(pk=self.aprobada.pk).update(estado="aprobada")
         self.assertEqual(self.publicar(self.aprobada).status_code, status.HTTP_200_OK)
         Iniciativa.objects.filter(pk=self.aprobada.pk).update(estado="rechazada")
         res_retirar = self.publicar(self.aprobada, publicada=False)
@@ -200,6 +210,15 @@ class GestionCatalogoTests(CatalogoBaseTests):
     def test_iniciativa_inexistente_da_404(self):
         self.autenticar(self.coordinador, "coordinador")
         res = self.client.put(f"{URL_GESTION}999999/", {"publicada": False}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_otro_coordinador_no_ve_ni_publica_iniciativas_ajenas(self):
+        otro = Usuario.objects.create(nombre="Otro", correo="otro@ufps.edu.co", google_id="gid-cat-otro")
+        UsuarioRol.objects.create(usuario=otro, rol=Rol.objects.get(nombre_rol="coordinador"))
+        self.autenticar(otro, "coordinador")
+        self.assertEqual(self.client.get(URL_GESTION).data, [])
+        res = self.client.put(f"{URL_GESTION}{self.aprobada.pk}/",
+                              {"publicada": True, "resumen_publico": "x"}, format="json")
         self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_otros_roles_y_sin_sesion_no_gestionan(self):

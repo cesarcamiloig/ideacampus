@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   FileText,
   ExternalLink,
+  LogOut,
 } from "lucide-react";
 import {
   Avatar,
@@ -25,6 +26,7 @@ import {
   BOTON_SECUNDARIO,
   Buscador,
   CAMPO,
+  DialogoConfirmacion,
   iniciales as inicialesDe,
   Distintivo,
   SECCION,
@@ -42,6 +44,7 @@ import {
   agregarMiembro,
   fetchEstudiantes,
   eliminarEquipo,
+  salirDelEquipo,
 } from "../services/equipoService";
 
 export default function MiEquipoView({ equipo, onActualizarEquipo }) {
@@ -62,6 +65,27 @@ export default function MiEquipoView({ equipo, onActualizarEquipo }) {
   const [mensajeError, setMensajeError] = useState("");
 
   const esLider = Boolean(equipo.es_lider);
+
+  // Salir del equipo (integrante): queda totalmente desvinculado
+  const [confirmandoSalida, setConfirmandoSalida] = useState(false);
+  const [saliendo, setSaliendo] = useState(false);
+
+  const handleSalirDelEquipo = async () => {
+    setSaliendo(true);
+    setMensajeError("");
+    setMensajeExito("");
+    try {
+      await salirDelEquipo();
+      setConfirmandoSalida(false);
+      setMensajeExito(`Saliste del equipo "${equipo.nombre_equipo}".`);
+      // Recarga: la vista pasa a "sin equipo" y el menú actualiza los módulos del proyecto
+      setTimeout(() => onActualizarEquipo?.(), 600);
+    } catch (err) {
+      setConfirmandoSalida(false);
+      setMensajeError(err.message || "No se pudo salir del equipo.");
+      setSaliendo(false);
+    }
+  };
 
   const handleEliminarEquipo = async () => {
     if (
@@ -461,6 +485,65 @@ export default function MiEquipoView({ equipo, onActualizarEquipo }) {
           </div>
         </Tarjeta>
       )}
+
+      {/* SALIR DEL EQUIPO (INTEGRANTE) */}
+      {!esLider && (
+        <section className="rounded-2xl border border-ufps bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h4 className="flex items-center gap-1.5 text-sm font-semibold text-ufps">
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                Salir de este Equipo Emprendedor
+              </h4>
+              <p className="mt-1 text-sm text-slate-600">
+                {equipo.puede_salir === false
+                  ? equipo.motivo_no_salir
+                  : "Dejarás de ser integrante y quedarás totalmente desvinculado del equipo y de su proyecto. Tus actividades pendientes pasarán al líder y podrás unirte a otro equipo."}
+              </p>
+            </div>
+            {equipo.puede_salir !== false && (
+              <button
+                type="button"
+                onClick={() => setConfirmandoSalida(true)}
+                disabled={saliendo}
+                className={`${BOTON_PRIMARIO} shrink-0 self-start sm:self-center`}
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                {saliendo ? "Saliendo..." : "Salir del equipo"}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      <DialogoConfirmacion
+        open={confirmandoSalida}
+        titulo="¿Salir del equipo?"
+        textoConfirmar="Sí, salir del equipo"
+        peligro
+        procesando={saliendo}
+        onConfirmar={handleSalirDelEquipo}
+        onCancelar={() => setConfirmandoSalida(false)}
+      >
+        <div className="space-y-3 text-sm leading-relaxed text-slate-700">
+          <p>
+            Vas a salir de <strong className="text-slate-900">{equipo.nombre_equipo}</strong>
+            {equipo.iniciativa?.nombre && (
+              <>
+                {" "}
+                y quedarás desvinculado de la iniciativa <em>{equipo.iniciativa.nombre}</em>
+              </>
+            )}
+            .
+          </p>
+          <ul className="list-disc space-y-1 pl-5 text-slate-600">
+            <li>Ya no verás su plan de trabajo, evidencias ni avance.</li>
+            <li>Tus actividades pendientes quedarán a cargo del líder ({equipo.lider?.nombre}).</li>
+            <li>Lo que ya completaste se conserva en el historial del proyecto.</li>
+            <li>Para volver, el líder tendría que agregarte de nuevo.</li>
+          </ul>
+        </div>
+      </DialogoConfirmacion>
 
       {/* DISOLUCIÓN (SOLO LÍDER) */}
       {esLider && (

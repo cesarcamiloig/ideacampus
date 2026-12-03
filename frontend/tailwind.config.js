@@ -61,6 +61,8 @@ export default {
         superficie: {
           DEFAULT: "#f4f5f7",
           alta: "#fafafb",
+          // Barras de navegación (lateral y superior): gris claro que se distingue del fondo de la página
+          barra: "#e4e8ee",
         },
       },
       transitionTimingFunction: {
@@ -116,6 +118,12 @@ export default {
           from: { opacity: "0", transform: "scaleY(0.3)" },
           to: { opacity: "1", transform: "scaleY(1)" },
         },
+        // Rueda de carga: el arco se estira y se encoge mientras gira (círculo de r=20: perímetro ≈ 126)
+        arco: {
+          "0%": { strokeDasharray: "1 200", strokeDashoffset: "0" },
+          "50%": { strokeDasharray: "90 200", strokeDashoffset: "-35" },
+          "100%": { strokeDasharray: "90 200", strokeDashoffset: "-124" },
+        },
         // Campana de notificaciones al pasar el mouse
         campana: {
           "0%, 100%": { transform: "rotate(0deg)" },
@@ -139,6 +147,7 @@ export default {
         emerger: "emerger 200ms cubic-bezier(0.23, 1, 0.32, 1) both",
         marcar: "marcar 260ms cubic-bezier(0.23, 1, 0.32, 1) both",
         campana: "campana 600ms ease-in-out",
+        arco: "arco 1.4s ease-in-out infinite",
       },
     },
   },

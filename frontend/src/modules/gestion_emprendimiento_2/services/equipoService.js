@@ -55,3 +55,9 @@ export async function obtenerMisIniciativasAprobadas() {
     }
   }
 }
+// El integrante se sale de su equipo y queda desvinculado: sus actividades pendientes pasan al líder.
+// El líder y el titular de la iniciativa no pueden (responde 400 con el motivo).
+// { message, actividades_reasignadas }
+export async function salirDelEquipo() {
+  return apiClient.post("/equipos/mi-equipo/salir/");
+}

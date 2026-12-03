@@ -11,7 +11,9 @@ from rest_framework.response import Response
 
 from gestion_administrativa.authentication import JWTAuthentication
 from gestion_administrativa.permissions import TieneRolPermitido
+from gestion_emprendimiento_2.models import Proyecto
 from gestion_emprendimiento_2.services import (
+    alcance_de_iniciativas,
     coordinadores_activos,
     crear_proyecto_desde_iniciativa,
 )
@@ -399,9 +401,17 @@ class IniciativaViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         usuario = self.request.user
-        if self._es_gestor(usuario):
-            return self._con_relaciones(Iniciativa.objects.all())
-        return self._con_relaciones(Iniciativa.objects.filter(usuario=usuario))
+        alcance = alcance_de_iniciativas(usuario)
+        if alcance == 'todas':
+            iniciativas = Iniciativa.objects.all()
+        elif alcance == 'coordinadas':
+            # Solo las asociadas a él: las de los proyectos que coordina, sin los cancelados (HU-22)
+            iniciativas = Iniciativa.objects.filter(proyecto__coordinador=usuario).exclude(
+                proyecto__estado=Proyecto.Estado.CANCELADO
+            )
+        else:
+            iniciativas = Iniciativa.objects.filter(usuario=usuario)
+        return self._con_relaciones(iniciativas)
 
     @action(detail=False, methods=['get'], url_path='mias')
     def mias(self, request):

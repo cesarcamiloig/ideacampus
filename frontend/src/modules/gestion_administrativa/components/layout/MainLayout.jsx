@@ -13,6 +13,7 @@ import {
     Bell,
     Check,
     FileUp,
+    TriangleAlert,
     FolderKanban,
     Globe,
     Menu,
@@ -24,6 +25,10 @@ import { Colapsable } from "../../../../components/ui"
 import { NotificacionesModal } from "../../../gestion_convocatorias/components/NotificacionesModal"
 import { getResumenNotificaciones } from "../../../gestion_convocatorias/services/convocatoriaService"
 import { getResumenAlertas } from "../../../gestion_convocatorias/services/alertaService"
+import {
+    EVENTO_AVANCE_ACTUALIZADO,
+    getPendientesAvance,
+} from "../../../gestion_emprendimiento_2/services/registroAvanceService"
 
 const CLAVE_MENU_OCULTO = "gennova:menu-lateral-oculto"
 
@@ -60,9 +65,32 @@ export default function MainLayout({
         }
     })
 
+    // Con el menú escondido en escritorio, acercar el mouse al borde izquierdo lo asoma encima del
+    // contenido; al sacar el mouse se vuelve a esconder. La hamburguesa lo fija o lo esconde del todo.
+    const [menuAsomado, setMenuAsomado] = useState(false)
+    const temporizadorAsomo = React.useRef(null)
+
+    // En escritorio el menú se ve si está fijo (hamburguesa) o asomado con el mouse
+    const menuEscritorioVisible = !menuEscritorioOculto || menuAsomado
+
+    function asomarMenu() {
+        window.clearTimeout(temporizadorAsomo.current)
+        setMenuAsomado(true)
+    }
+
+    function esconderAsomo() {
+        window.clearTimeout(temporizadorAsomo.current)
+        // Pequeña espera: si el mouse sale un instante por el borde, el menú no parpadea
+        temporizadorAsomo.current = window.setTimeout(() => setMenuAsomado(false), 220)
+    }
+
+    useEffect(() => () => window.clearTimeout(temporizadorAsomo.current), [])
+
     function alternarMenu() {
         const esEscritorio = window.matchMedia?.("(min-width: 1024px)").matches
         if (esEscritorio) {
+            window.clearTimeout(temporizadorAsomo.current)
+            setMenuAsomado(false)
             setMenuEscritorioOculto((oculto) => {
                 try {
                     localStorage.setItem(CLAVE_MENU_OCULTO, oculto ? "0" : "1")
@@ -133,6 +161,40 @@ export default function MainLayout({
         }
     }, [usuario, fetchResumenNotificaciones])
 
+    // Actividades a las que les falta registrar el avance: aviso en "Avance por Etapas" (estudiante)
+    const [pendientesAvance, setPendientesAvance] = useState(0)
+    const esEstudiante = activeRole === "estudiante"
+
+    const fetchPendientesAvance = useCallback(async () => {
+        try {
+            const data = await getPendientesAvance()
+            setPendientesAvance(typeof data?.total === "number" ? data.total : 0)
+        } catch {
+            setPendientesAvance(0)
+        }
+    }, [])
+
+    useEffect(() => {
+        if (!usuario || !esEstudiante) return undefined
+        fetchPendientesAvance()
+        const timer = setInterval(fetchPendientesAvance, 60000)
+        window.addEventListener(EVENTO_AVANCE_ACTUALIZADO, fetchPendientesAvance)
+        return () => {
+            clearInterval(timer)
+            window.removeEventListener(EVENTO_AVANCE_ACTUALIZADO, fetchPendientesAvance)
+        }
+    }, [usuario, esEstudiante, fetchPendientesAvance])
+
+    // Aviso por ítem del menú: { mensaje, cantidad }
+    const avisoDe = (id) =>
+        // Solo el estudiante ve el aviso (si cambia de rol, el contador anterior se ignora)
+        id === "avance" && esEstudiante && pendientesAvance > 0
+            ? {
+                  cantidad: pendientesAvance,
+                  mensaje: `${pendientesAvance} ${pendientesAvance === 1 ? "actividad sin" : "actividades sin"} registro de avance`,
+              }
+            : null
+
     const userName = (typeof usuario?.nombre === "string" && usuario.nombre) || "Usuario Institucional"
     const userEmail = (typeof usuario?.correo === "string" && usuario.correo) || ""
     const initials =
@@ -157,14 +219,10 @@ export default function MainLayout({
         tutor: [
             { id: "tutorias", label: "Mis Iniciativas Asignadas", icon: BookOpen },
             { id: "avance", label: "Avance de Proyectos", icon: ClipboardCheck },
-            { id: "propiedad-intelectual", label: "Propiedad Intelectual", icon: ShieldCheck },
-            { id: "acompanamiento", label: "Registro de Tutorías", icon: Users },
             { id: "perfil", label: "Mi Perfil Académico", icon: Award },
             { id: "alertas", label: "Centro de Alertas", icon: Bell },
         ],
         mentor: [
-            { id: "mentorias", label: "Mentorías Asignadas", icon: BookOpen },
-            { id: "acompanamiento", label: "Sesiones de Asesoría", icon: Users },
             { id: "perfil", label: "Mi Perfil Profesional", icon: Award },
             { id: "alertas", label: "Centro de Alertas", icon: Bell },
         ],
@@ -177,7 +235,6 @@ export default function MainLayout({
             { id: "iniciativas", label: "Proyectos", icon: FolderKanban },
             { id: "catalogo", label: "Catálogo e Informes", icon: Globe },
             { id: "propiedad-intelectual", label: "Propiedad Intelectual", icon: ShieldCheck },
-            { id: "reportes", label: "Métricas e Impacto", icon: Award },
             { id: "alertas", label: "Centro de Alertas", icon: Bell },
         ],
         estudiante: [
@@ -301,9 +358,24 @@ export default function MainLayout({
         }
     }
 
+    function IconoAviso({ aviso }) {
+        if (!aviso) return null
+        return (
+            <span
+                className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-ufps px-1.5 py-0.5 text-[10px] font-bold leading-none text-white animate-confirmar motion-reduce:animate-desvanecer"
+                title={aviso.mensaje}
+            >
+                <TriangleAlert className="h-3 w-3" aria-hidden="true" />
+                {aviso.cantidad}
+                <span className="sr-only">: {aviso.mensaje}</span>
+            </span>
+        )
+    }
+
     function renderItemMenu(item, esHijo = false) {
         const Icon = item.icon
         const isActive = item.id === activeModule
+        const aviso = avisoDe(item.id)
 
         return (
             <div key={item.id} className="relative flex items-center">
@@ -315,8 +387,8 @@ export default function MainLayout({
                     onClick={() => navegarA(item.id)}
                     aria-current={isActive ? "page" : undefined}
                     className={`group flex w-full items-center gap-3 py-3 text-left text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ufps/15 ${esHijo ? "pl-12 pr-6" : "px-6"} ${isActive
-                        ? "bg-slate-50 font-semibold text-slate-900"
-                        : "font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                        ? "bg-white font-semibold text-slate-900 shadow-sm"
+                        : "font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900"
                         }`}
                 >
                     <Icon
@@ -325,6 +397,7 @@ export default function MainLayout({
                             }`}
                     />
                     <span className="leading-tight transition-transform duration-200 ease-out-suave group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:transform-none">{item.label}</span>
+                    <IconoAviso aviso={aviso} />
                 </button>
             </div>
         )
@@ -335,6 +408,8 @@ export default function MainLayout({
         const abierto = !!gruposAbiertos[grupo.id]
         const contieneActivo = grupo.children.some((hijo) => hijo.id === activeModule)
         const idSubmenu = `submenu-${grupo.id}`
+        // Plegado, el grupo muestra el aviso de sus ítems para que no se pierda
+        const avisoHijo = grupo.children.map((hijo) => avisoDe(hijo.id)).find(Boolean)
 
         return (
             <div key={grupo.id}>
@@ -343,7 +418,7 @@ export default function MainLayout({
                     onClick={() => setGruposAbiertos((prev) => ({ ...prev, [grupo.id]: !prev[grupo.id] }))}
                     aria-expanded={abierto}
                     aria-controls={idSubmenu}
-                    className={`group flex w-full items-center gap-3 px-6 py-3 text-left text-sm transition-colors duration-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ufps/15 ${contieneActivo ? "font-semibold text-slate-900" : "font-medium text-slate-600"
+                    className={`group flex w-full items-center gap-3 px-6 py-3 text-left text-sm transition-colors duration-200 hover:bg-white/70 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ufps/15 ${contieneActivo ? "font-semibold text-slate-900" : "font-medium text-slate-600"
                         }`}
                 >
                     <Icon
@@ -351,6 +426,12 @@ export default function MainLayout({
                         className={`h-5 w-5 shrink-0 transition-[transform,color] duration-200 ease-out-suave group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:transform-none ${contieneActivo ? "text-ufps" : "text-slate-400 group-hover:text-ufps"}`}
                     />
                     <span className="flex-1 leading-tight">{grupo.label}</span>
+                    {!abierto && avisoHijo && (
+                        <span className="inline-flex shrink-0 text-ufps animate-confirmar motion-reduce:animate-desvanecer" title={avisoHijo.mensaje}>
+                            <TriangleAlert className="h-4 w-4" aria-hidden="true" />
+                            <span className="sr-only">{avisoHijo.mensaje}</span>
+                        </span>
+                    )}
                     <ChevronDown
                         className={`h-4 w-4 text-slate-400 transition-transform duration-300 ease-out-suave motion-reduce:transition-none ${abierto ? "rotate-180" : ""}`}
                     />
@@ -373,15 +454,27 @@ export default function MainLayout({
                 />
             )}
 
+            {/* Franja invisible en el borde izquierdo: con el menú escondido, al llegar el mouse lo asoma */}
+            {menuEscritorioOculto && !menuAsomado && (
+                <div
+                    className="fixed inset-y-0 left-0 z-30 hidden w-3 lg:block"
+                    onMouseEnter={asomarMenu}
+                    aria-hidden="true"
+                />
+            )}
+
             {/* 1. SIDEBAR IZQUIERDO INSTITUCIONAL */}
             <aside
                 id="menu-lateral"
-                className={`fixed inset-y-0 left-0 z-40 w-64 max-w-[85vw] shrink-0 overflow-x-hidden overflow-y-auto border-r border-slate-200 bg-white shadow-xl transition-[transform,width,visibility] duration-300 ease-panel motion-reduce:transition-none lg:static lg:z-auto lg:max-w-none lg:translate-x-0 lg:shadow-sm ${menuMovilAbierto ? "translate-x-0" : "-translate-x-full"
-                    } ${menuEscritorioOculto ? "lg:invisible lg:w-0 lg:border-r-0" : "lg:visible lg:w-64"}`}
+                onMouseEnter={menuEscritorioOculto ? asomarMenu : undefined}
+                onMouseLeave={menuEscritorioOculto ? esconderAsomo : undefined}
+                className={`fixed inset-y-0 left-0 z-40 w-64 max-w-[85vw] shrink-0 overflow-x-hidden overflow-y-auto border-r border-slate-300/70 bg-superficie-barra shadow-xl transition-[transform,width,visibility] duration-300 ease-panel motion-reduce:transition-none lg:static lg:z-auto lg:max-w-none lg:translate-x-0 lg:shadow-none ${menuMovilAbierto ? "translate-x-0" : "-translate-x-full"
+                    } ${menuEscritorioVisible ? "lg:visible lg:w-64" : "lg:invisible lg:w-0 lg:border-r-0"}`}
             >
-                {/* Ancho fijo: al plegarse en escritorio el contenido no se reacomoda, solo se desliza */}
+                {/* Ancho fijo: al abrirse o plegarse en escritorio el contenido no se reacomoda, solo se desliza
+                    y el resto de la página se corre, igual con la hamburguesa que al asomarlo con el mouse */}
                 <div
-                    className={`flex min-h-full w-64 max-w-[85vw] flex-col justify-between transition-transform duration-300 ease-panel motion-reduce:transition-none lg:max-w-none ${menuEscritorioOculto ? "lg:-translate-x-full" : "lg:translate-x-0"
+                    className={`flex min-h-full w-64 max-w-[85vw] flex-col justify-between transition-transform duration-300 ease-panel motion-reduce:transition-none lg:max-w-none ${menuEscritorioVisible ? "lg:translate-x-0" : "lg:-translate-x-full"
                         }`}
                 >
                 <div>
@@ -398,7 +491,7 @@ export default function MainLayout({
                         <button
                             type="button"
                             onClick={() => setMenuMovilAbierto(false)}
-                            className="ml-auto flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ufps/15 lg:hidden"
+                            className="ml-auto flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-white/70 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ufps/15 lg:hidden"
                             aria-label="Cerrar menú"
                         >
                             <X className="h-5 w-5" />
@@ -414,7 +507,7 @@ export default function MainLayout({
                 </div>
 
                 {/* Footer del Sidebar: Identidad UFPS */}
-                <div className="px-6 py-6 text-[11px] text-slate-600 border-t border-slate-100">
+                <div className="px-6 py-6 text-[11px] text-slate-600 border-t border-slate-300/70">
                     <div className="flex items-center gap-2">
                         <img
                             src="/ufps-logo.png"
@@ -434,14 +527,14 @@ export default function MainLayout({
             {/* 2. ÁREA DE CONTENIDO */}
             <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
                 {/* Navbar superior */}
-                <header className="relative flex h-16 w-full shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 sm:px-6 lg:px-8">
+                <header className="relative flex h-16 w-full shrink-0 items-center justify-between gap-3 border-b border-slate-300/70 bg-superficie-barra px-3 sm:px-6 lg:px-8">
                     <div className="absolute left-0 right-0 top-0 h-1 bg-ufps" />
 
                     <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                         <button
                             type="button"
                             onClick={alternarMenu}
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ufps/15"
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-white/70 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ufps/15"
                             aria-label="Mostrar u ocultar el menú"
                             aria-controls="menu-lateral"
                             aria-expanded={menuMovilAbierto}
@@ -480,7 +573,7 @@ export default function MainLayout({
                                 onClick={() => setProfileMenuOpen(!profileMenuOpen)}
                                 aria-expanded={profileMenuOpen}
                                 aria-haspopup="menu"
-                                className="flex min-h-10 select-none items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ufps/15 sm:gap-3"
+                                className="flex min-h-10 select-none items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-white/70 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ufps/15 sm:gap-3"
                             >
                                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">
                                     {initials}

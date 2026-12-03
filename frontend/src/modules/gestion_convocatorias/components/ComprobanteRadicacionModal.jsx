@@ -88,7 +88,7 @@ export default function ComprobanteRadicacionModal({ postulacion, onCerrar, onVe
           <FilaComprobante etiqueta="Iniciativa">
             <span className="font-bold">{postulacion.iniciativa?.titulo}</span>
           </FilaComprobante>
-          <FilaComprobante etiqueta="Convocatoria">{postulacion.convocatoria?.nombre}</FilaComprobante>
+          <FilaComprobante etiqueta="Convocatoria">{postulacion.convocatoria?.nombre || "—"}</FilaComprobante>
           <FilaComprobante etiqueta="Origen Académico">
             <span className="capitalize">
               {postulacion.origen_academico?.tipo?.replace(/_/g, " ")}{" "}

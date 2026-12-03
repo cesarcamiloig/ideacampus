@@ -100,8 +100,16 @@ export function AuthProvider({ children }) {
       refreshSession();
     };
 
+    // El apiClient avisa cuando el backend responde 401 (token vencido): se vuelve al login
+    const handleSesionVencida = () => {
+      clearSessionStorage();
+      setToken(null);
+      setUsuario(null);
+    };
+
     window.addEventListener("storage", handleStorageChange);
     window.addEventListener("gennova:session-updated", handleSessionUpdated);
+    window.addEventListener("gennova:sesion-vencida", handleSesionVencida);
 
     // Sincronizar perfil con backend al cargar si hay sesión activa
     if (token) {
@@ -111,6 +119,7 @@ export function AuthProvider({ children }) {
     return () => {
       window.removeEventListener("storage", handleStorageChange);
       window.removeEventListener("gennova:session-updated", handleSessionUpdated);
+      window.removeEventListener("gennova:sesion-vencida", handleSesionVencida);
     };
   }, [token, refreshSession]);
 
