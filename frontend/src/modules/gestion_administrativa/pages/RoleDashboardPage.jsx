@@ -20,6 +20,7 @@ import EquipoPage from "../../gestion_emprendimiento_2/pages/EquipoPage";
 import EvidenciaForm from "../../gestion_emprendimiento_2/pages/EvidenciaForm";
 import AvanceProyectoPage from "../../gestion_emprendimiento_2/pages/AvanceProyectoPage";
 import ProyectosTutorPage from "../../gestion_emprendimiento_2/pages/ProyectosTutorPage";
+import PropiedadIntelectualPage from "../../gestion_emprendimiento_2/pages/PropiedadIntelectualPage";
 import PlanTrabajoPage from "../../gestion_emprendimiento_2/pages/PlanTrabajoPage";
 import BancoIniciativasView from "../../gestion_convocatorias/components/BancoIniciativasView";
 import AlertasPage from "../../gestion_convocatorias/pages/AlertasPage";
@@ -27,6 +28,9 @@ import RubricasTab from "../../gestion_evaluacion/components/RubricasTab";
 import EvaluacionHitosPage from "../../gestion_evaluacion/pages/EvaluacionHitosPage";
 import HistorialEvaluacionesPage from "../../gestion_evaluacion/pages/HistorialEvaluacionesPage";
 import { BOTON_PRIMARIO, CabeceraTarjeta, Cargando, Tarjeta } from "../../../components/ui";
+
+// Roles que pueden consultar las iniciativas en nivel máximo de madurez (HU-13)
+const ROLES_PROPIEDAD_INTELECTUAL = ["admin", "coordinador", "direccion_del_programa", "direccion", "tutor"];
 
 export const ROLE_CONFIG = {
   estudiante: {
@@ -396,6 +400,8 @@ export default function RoleDashboardPage({ role, onNavigate, defaultModule, mos
             <Tarjeta>
               <RubricasTab key="rubricas" />
             </Tarjeta>
+          ) : activeModule === "propiedad-intelectual" && ROLES_PROPIEDAD_INTELECTUAL.includes(normalizedRole) ? (
+            <PropiedadIntelectualPage key="propiedad-intelectual" />
           ) : normalizedRole === "tutor" && activeModule === "avance" ? (
             <AvanceProyectoPage key="avance" rol="tutor" />
           ) : normalizedRole === "tutor" && activeModule === "tutorias" ? (

@@ -15,6 +15,7 @@ import {
     FileUp,
     FolderKanban,
     Menu,
+    ShieldCheck,
     X,
 } from "lucide-react"
 import { useAuth } from "../../../../context/AuthContext"
@@ -148,12 +149,14 @@ export default function MainLayout({
         admin: [
             { id: "convocatorias", label: "Convocatorias", icon: FileText },
             { id: "emprendimientos", label: "Emprendimientos", icon: Lightbulb },
+            { id: "propiedad-intelectual", label: "Propiedad Intelectual", icon: ShieldCheck },
             { id: "parametros", label: "Administración Paramétrica", icon: Settings },
             { id: "alertas", label: "Centro de Alertas", icon: Bell },
         ],
         tutor: [
             { id: "tutorias", label: "Mis Iniciativas Asignadas", icon: BookOpen },
             { id: "avance", label: "Avance de Proyectos", icon: ClipboardCheck },
+            { id: "propiedad-intelectual", label: "Propiedad Intelectual", icon: ShieldCheck },
             { id: "acompanamiento", label: "Registro de Tutorías", icon: Users },
             { id: "perfil", label: "Mi Perfil Académico", icon: Award },
             { id: "alertas", label: "Centro de Alertas", icon: Bell },
@@ -171,6 +174,7 @@ export default function MainLayout({
         ],
         coordinador: [
             { id: "iniciativas", label: "Proyectos", icon: FolderKanban },
+            { id: "propiedad-intelectual", label: "Propiedad Intelectual", icon: ShieldCheck },
             { id: "reportes", label: "Métricas e Impacto", icon: Award },
             { id: "alertas", label: "Centro de Alertas", icon: Bell },
         ],
@@ -194,6 +198,7 @@ export default function MainLayout({
             { id: "dashboard", label: "Panel de Dirección", icon: Award },
             { id: "convocatorias", label: "Gestión de Convocatorias", icon: FileText },
             { id: "iniciativas", label: "Banco de Iniciativas", icon: Lightbulb },
+            { id: "propiedad-intelectual", label: "Propiedad Intelectual", icon: ShieldCheck },
             { id: "indicadores", label: "Métricas e Indicadores", icon: FileText },
             { id: "alertas", label: "Centro de Alertas", icon: Bell },
             { id: "rubricas", label: "Rúbricas de Evaluación", icon: ClipboardCheck },
@@ -202,6 +207,7 @@ export default function MainLayout({
             { id: "dashboard", label: "Panel de Dirección", icon: Award },
             { id: "convocatorias", label: "Gestión de Convocatorias", icon: FileText },
             { id: "iniciativas", label: "Banco de Iniciativas", icon: Lightbulb },
+            { id: "propiedad-intelectual", label: "Propiedad Intelectual", icon: ShieldCheck },
             { id: "indicadores", label: "Métricas e Indicadores", icon: FileText },
             { id: "alertas", label: "Centro de Alertas", icon: Bell },
             { id: "rubricas", label: "Rúbricas de Evaluación", icon: ClipboardCheck },

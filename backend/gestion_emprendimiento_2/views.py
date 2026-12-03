@@ -1,12 +1,13 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status, viewsets
+from rest_framework.permissions import IsAuthenticated
 from django.db import transaction
 from django.db.models import Q
 
 from gestion_administrativa.authentication import JWTAuthentication
 from gestion_administrativa.permissions import EsEstudiante, TieneRolPermitido
-from .permissions import EsTutorCoordinadorODireccion
+from .permissions import EsGestorOAcademico, EsTutorCoordinadorODireccion
 from gestion_administrativa.models import Usuario, UsuarioRol
 
 from .models import (
@@ -26,6 +27,7 @@ from .services import (
     es_lider_del_proyecto,
     proyectos_del_estudiante,
     proyectos_del_tutor,
+    consultar_emprendimientos_madurez_maxima,
 )
 from .trazabilidad import obtener_trayectoria
 from .serializers import (
@@ -40,6 +42,7 @@ from .serializers import (
     DesasignarMentorSerializer,
     ProyectoMentorDetalleSerializer,
     EtapaLineaTiempoSerializer,
+    EmprendimientoMadurezMaximaSerializer,
 )
 
 
@@ -1086,3 +1089,54 @@ class TrayectoriaPeriodosView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
         return Response(trayectoria, status=status.HTTP_200_OK)
+
+
+# ==============================================================================
+# HU-13: Consulta de Emprendimientos en Nivel Máximo de Madurez (M9)
+# ==============================================================================
+
+class EmprendimientosMadurezMaximaView(APIView):
+    """
+    HU-13: Endpoint RESTful para consultar y listar únicamente los emprendimientos
+    o iniciativas que han alcanzado el nivel máximo de madurez tecnológica (M9 / TRL 9),
+    haciéndolos formalmente elegibles para procesos de patentes y propiedad intelectual.
+
+    Seguridad y RBAC:
+    - Autenticación obligatoria mediante JWT (JWTAuthentication).
+    - Acceso restringido a roles de gestión y supervisión académica:
+      'admin', 'coordinador', 'direccion_del_programa', 'direccion', 'tutor'.
+    - Rechazo con 401 a usuarios anónimos y 403 a roles no autorizados (estudiante, mentor).
+
+    Optimización:
+    - Utiliza consultas optimizadas con select_related y prefetch_related para evitar N+1.
+    """
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, EsGestorOAcademico]
+    roles_permitidos = (
+        "admin",
+        "Admin",
+        "coordinador",
+        "Coordinador",
+        "direccion_del_programa",
+        "direccion",
+        "Direccion",
+        "tutor",
+        "Tutor",
+    )
+
+    def get(self, request):
+        convocatoria = request.query_params.get("convocatoria", "").strip()
+        if convocatoria and not (convocatoria.isascii() and convocatoria.isdigit()):
+            return Response(
+                {"error": "El parámetro 'convocatoria' debe ser un número entero."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        filtros = {
+            "tipo": request.query_params.get("tipo"),
+            "convocatoria": convocatoria,
+            "q": request.query_params.get("q") or request.query_params.get("search"),
+        }
+        queryset = consultar_emprendimientos_madurez_maxima(filtros=filtros)
+        serializer = EmprendimientoMadurezMaximaSerializer(queryset, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)

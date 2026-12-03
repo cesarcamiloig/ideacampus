@@ -297,3 +297,106 @@ class EtapaLineaTiempoSerializer(serializers.Serializer):
     observaciones = serializers.CharField(allow_null=True, allow_blank=True)
     tipo_evento = serializers.CharField(max_length=50, required=False, allow_blank=True)
     orden = serializers.IntegerField(required=False, allow_null=True)
+
+
+# ==============================================================================
+# HU-13: Serializador para Emprendimientos en Nivel Máximo de Madurez (M9)
+# ==============================================================================
+
+class EmprendimientoMadurezMaximaSerializer(serializers.ModelSerializer):
+    """
+    HU-13: Serializador de lectura optimizado para emprendimientos e iniciativas
+    que han alcanzado el nivel máximo de madurez tecnológica (M9 / TRL 9),
+    elegibles para protección de propiedad intelectual y procesos de patentes.
+    """
+    id_iniciativa = serializers.IntegerField(read_only=True)
+    nombre = serializers.CharField(read_only=True)
+    descripcion = serializers.CharField(read_only=True)
+    tipo = serializers.CharField(read_only=True)
+    origen_academico = serializers.CharField(read_only=True)
+    detalle_origen = serializers.CharField(read_only=True)
+    sector_tecnologico = serializers.CharField(read_only=True)
+    nivel_madurez = serializers.CharField(source='etapa_actual', read_only=True)
+    etapa_actual = serializers.CharField(read_only=True)
+    estado = serializers.CharField(read_only=True)
+    radicado = serializers.SerializerMethodField()
+    fecha_postulacion = serializers.DateTimeField(read_only=True)
+    fecha_actualizacion = serializers.DateTimeField(read_only=True)
+    elegible_patente = serializers.SerializerMethodField()
+
+    autor = serializers.SerializerMethodField()
+    convocatoria = serializers.SerializerMethodField()
+    proyecto = serializers.SerializerMethodField()
+    equipo = serializers.SerializerMethodField()
+
+    class Meta:
+        from gestion_convocatorias.models import Iniciativa
+        model = Iniciativa
+        fields = [
+            'id_iniciativa',
+            'nombre',
+            'descripcion',
+            'tipo',
+            'origen_academico',
+            'detalle_origen',
+            'sector_tecnologico',
+            'nivel_madurez',
+            'etapa_actual',
+            'estado',
+            'radicado',
+            'fecha_postulacion',
+            'fecha_actualizacion',
+            'elegible_patente',
+            'autor',
+            'convocatoria',
+            'proyecto',
+            'equipo',
+        ]
+
+    def get_radicado(self, obj):
+        anio = obj.fecha_postulacion.year if obj.fecha_postulacion else 2026
+        return f"UFPS-POST-{anio}-{obj.id_iniciativa:04d}"
+
+    def get_elegible_patente(self, obj):
+        return True
+
+    def get_autor(self, obj):
+        if not obj.usuario:
+            return None
+        return {
+            "id_usuario": obj.usuario.id_usuario,
+            "nombre": obj.usuario.nombre,
+            "correo": obj.usuario.correo,
+        }
+
+    def get_convocatoria(self, obj):
+        if not obj.convocatoria:
+            return None
+        return {
+            "id_convocatoria": obj.convocatoria.id_convocatoria,
+            "nombre": obj.convocatoria.nombre,
+            "categoria": obj.convocatoria.categoria,
+            "periodo": getattr(obj.convocatoria, 'periodo_id', None),
+        }
+
+    def get_proyecto(self, obj):
+        proyecto = getattr(obj, 'proyecto', None)
+        if not proyecto:
+            return None
+        return {
+            "id_proyecto": proyecto.id_proyecto,
+            "nombre_proyecto": proyecto.nombre_proyecto,
+            "estado": proyecto.estado,
+            "coordinador": proyecto.coordinador.nombre if proyecto.coordinador else None,
+            "tutor": proyecto.tutor.usuario.nombre if (proyecto.tutor and proyecto.tutor.usuario) else None,
+        }
+
+    def get_equipo(self, obj):
+        equipo = getattr(obj, 'equipo', None)
+        if not equipo:
+            return None
+        return {
+            "id_equipo": equipo.id_equipo,
+            "nombre_equipo": equipo.nombre_equipo,
+            "estudiante_lider": equipo.estudiante_lider.usuario.nombre if (equipo.estudiante_lider and equipo.estudiante_lider.usuario) else None,
+        }

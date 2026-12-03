@@ -49,6 +49,9 @@ function AppContent() {
     if (currentModule === "emprendimientos") {
       return <RoleDashboardPage key="admin-emprendimientos" role="admin" onNavigate={navegar} defaultModule="emprendimientos" mostrarBienvenida={mostrarBienvenida} />;
     }
+    if (currentModule === "propiedad-intelectual") {
+      return <RoleDashboardPage key="admin-propiedad-intelectual" role="admin" onNavigate={navegar} defaultModule="propiedad-intelectual" mostrarBienvenida={mostrarBienvenida} />;
+    }
     if (currentModule === "alertas") {
       return <RoleDashboardPage key="admin-alertas" role="admin" onNavigate={navegar} defaultModule="alertas" mostrarBienvenida={mostrarBienvenida} />;
     }
