@@ -123,6 +123,13 @@ class CatalogoPublicoTests(CatalogoBaseTests):
         self.assertEqual(self.client.get(URL_PUBLICO, {"tipo": "innovacion"}).data, [])
         self.assertEqual(len(self.client.get(URL_PUBLICO, {"origen": "asignatura"}).data), 1)
 
+    def test_catalogo_publico_busca_por_resultados_y_equipo(self):
+        self.publicar(self.aprobada)
+        self.client.credentials()
+        self.assertEqual(len(self.client.get(URL_PUBLICO, {"q": "fincas"}).data), 1)
+        self.assertEqual(len(self.client.get(URL_PUBLICO, {"q": "agroteam"}).data), 1)
+        self.assertEqual(self.client.get(URL_PUBLICO, {"q": "estudiante@ufps.edu.co"}).data, [])
+
     def test_nivel_de_madurez_vigente_en_la_ficha(self):
         RegistroMadurez.objects.create(
             proyecto=self.aprobada.proyecto, nivel="M4", evaluador=self.coordinador, criterio_cumplido="Prototipo",
@@ -173,6 +180,22 @@ class GestionCatalogoTests(CatalogoBaseTests):
         self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
         self.assertFalse(res.data["en_catalogo"])
         self.assertIsNone(res.data["publicacion"]["autorizado_por_nombre"])
+
+    def test_no_se_puede_crear_borrador_en_iniciativa_no_aprobada(self):
+        for iniciativa in (self.pendiente, self.rechazada):
+            res = self.publicar(iniciativa, publicada=False, resumen_publico="Borrador no permitido")
+            self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertIn("publicada", res.data)
+        self.assertEqual(PublicacionCatalogo.objects.count(), 0)
+
+        self.assertEqual(self.publicar(self.aprobada).status_code, status.HTTP_200_OK)
+        Iniciativa.objects.filter(pk=self.aprobada.pk).update(estado="rechazada")
+        res_retirar = self.publicar(self.aprobada, publicada=False)
+        self.assertEqual(res_retirar.status_code, status.HTTP_200_OK, res_retirar.data)
+        self.assertFalse(res_retirar.data["en_catalogo"])
+        res_republicar = self.publicar(self.aprobada, publicada=True)
+        self.assertEqual(res_republicar.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("publicada", res_republicar.data)
 
     def test_iniciativa_inexistente_da_404(self):
         self.autenticar(self.coordinador, "coordinador")
@@ -261,7 +284,95 @@ class InformesTests(CatalogoBaseTests):
         self.assertEqual(libro["Resumen"]["B5"].value, 3)
 
     def test_formato_no_soportado_da_400(self):
-        self.assertEqual(self.exportar(formato="pdf").status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.exportar(formato="xml").status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_exportar_pdf_con_contenido_filtros_vacio_y_caracteres_especiales(self):
+        res = self.exportar(formato="pdf", estado="aprobada")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res["Content-Type"], "application/pdf")
+        self.assertIn('attachment; filename="informe_iniciativas_', res["Content-Disposition"])
+        self.assertTrue(res["Content-Disposition"].endswith('.pdf"'))
+        self.assertTrue(res.content.startswith(b"%PDF-"))
+
+        manana = (timezone.localdate() + timedelta(days=1)).isoformat()
+        res_vacio = self.exportar(formato="pdf", desde=manana)
+        self.assertEqual(res_vacio.status_code, status.HTTP_200_OK)
+        self.assertTrue(res_vacio.content.startswith(b"%PDF-"))
+
+        Iniciativa.objects.create(
+            convocatoria=self.convocatoria,
+            usuario=self.estudiante,
+            nombre='Sistema <IoT> & "Sensores"',
+            descripcion="Prueba caracteres XML",
+            tipo="emprendimiento",
+            origen_academico="asignatura",
+            estado="pendiente",
+        )
+        res_especial = self.exportar(formato="pdf")
+        self.assertEqual(res_especial.status_code, status.HTTP_200_OK)
+        self.assertTrue(res_especial.content.startswith(b"%PDF-"))
+
+    def test_exportacion_csv_y_excel_sanitiza_formulas(self):
+        from openpyxl import load_workbook
+
+        Iniciativa.objects.create(
+            convocatoria=self.convocatoria,
+            usuario=self.estudiante,
+            nombre="=CMD|' /C calc'!A0",
+            descripcion="Prueba inyección",
+            tipo="emprendimiento",
+            origen_academico="asignatura",
+            detalle_origen='  @HYPERLINK("http://x")',
+            sector_tecnologico="+SUM(A1:A2)",
+            estado="pendiente",
+        )
+
+        csv_res = self.exportar(formato="csv", estado="pendiente")
+        self.assertEqual(csv_res.status_code, status.HTTP_200_OK)
+        filas = list(csv.reader(io.StringIO(csv_res.content.decode("utf-8-sig"))))
+        filas_por_nombre = {dict(zip(filas[0], f))["Iniciativa"]: dict(zip(filas[0], f)) for f in filas[1:]}
+        fila_peligrosa = filas_por_nombre["'=CMD|' /C calc'!A0"]
+        self.assertEqual(fila_peligrosa["Sector tecnológico"], "'+SUM(A1:A2)")
+        self.assertEqual(fila_peligrosa["Detalle del origen"], "'  @HYPERLINK(\"http://x\")")
+
+        xlsx_res = self.exportar(formato="xlsx", estado="pendiente")
+        self.assertEqual(xlsx_res.status_code, status.HTTP_200_OK)
+        libro = load_workbook(io.BytesIO(xlsx_res.content))
+        hoja = libro["Iniciativas"]
+        encabezados = [c.value for c in hoja[1]]
+        idx_nombre = encabezados.index("Iniciativa") + 1
+        idx_sector = encabezados.index("Sector tecnológico") + 1
+        idx_detalle = encabezados.index("Detalle del origen") + 1
+        fila_peligrosa_xlsx = next(
+            fila for fila in hoja.iter_rows(min_row=2)
+            if fila[idx_nombre - 1].value == "'=CMD|' /C calc'!A0"
+        )
+        celda_nombre = fila_peligrosa_xlsx[idx_nombre - 1]
+        celda_sector = fila_peligrosa_xlsx[idx_sector - 1]
+        celda_detalle = fila_peligrosa_xlsx[idx_detalle - 1]
+        self.assertEqual(celda_nombre.value, "'=CMD|' /C calc'!A0")
+        self.assertEqual(celda_nombre.data_type, "s")
+        self.assertEqual(celda_sector.value, "'+SUM(A1:A2)")
+        self.assertEqual(celda_sector.data_type, "s")
+        self.assertEqual(celda_detalle.value, "'  @HYPERLINK(\"http://x\")")
+        self.assertEqual(celda_detalle.data_type, "s")
+
+        # Si una categoría o etiqueta en Resumen inicia con prefijo de fórmula también se sanitiza
+        Iniciativa.objects.create(
+            convocatoria=self.convocatoria,
+            usuario=self.estudiante,
+            nombre="Iniciativa con tipo peligroso",
+            descripcion="Prueba resumen",
+            tipo="=1+1",
+            origen_academico="asignatura",
+            estado="pendiente",
+        )
+        xlsx_resumen_res = self.exportar(formato="xlsx", tipo="=1+1")
+        self.assertEqual(xlsx_resumen_res.status_code, status.HTTP_200_OK)
+        libro_resumen = load_workbook(io.BytesIO(xlsx_resumen_res.content))
+        hoja_resumen = libro_resumen["Resumen"]
+        valores_resumen = [fila[0].value for fila in hoja_resumen.iter_rows(min_row=1, max_col=1)]
+        self.assertIn("'=1+1", valores_resumen)
 
     def test_solo_el_coordinador_genera_informes(self):
         self.autenticar(self.estudiante, "estudiante")

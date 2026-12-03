@@ -48,9 +48,13 @@ class PublicacionCatalogoSerializer(serializers.ModelSerializer):
         publicada = attrs.get("publicada", getattr(self.instance, "publicada", False))
         resumen = attrs.get("resumen_publico", getattr(self.instance, "resumen_publico", "")) or ""
 
-        if publicada and iniciativa.estado not in ESTADOS_AUTORIZABLES:
-            raise serializers.ValidationError(
-                {"publicada": "Solo se pueden publicar en el catálogo las iniciativas aprobadas."})
+        if iniciativa.estado not in ESTADOS_AUTORIZABLES:
+            if publicada:
+                raise serializers.ValidationError(
+                    {"publicada": "Solo se pueden publicar en el catálogo las iniciativas aprobadas."})
+            if self.instance is None:
+                raise serializers.ValidationError(
+                    {"publicada": "Solo las iniciativas aprobadas pueden tener ficha en el catálogo."})
         if publicada and not resumen.strip():
             raise serializers.ValidationError(
                 {"resumen_publico": "Escribe el resumen que verá el público antes de publicar."})
