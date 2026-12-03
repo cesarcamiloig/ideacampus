@@ -666,6 +666,8 @@ class AsignacionTutorProyectoTests(APITestCase):
             estado="aprobada",
         )
         self.proyecto = Proyecto.objects.get(iniciativa=self.iniciativa_aprobada)
+        # Al aprobar se elige el coordinador a cargo: solo él ve y gestiona la iniciativa
+        Proyecto.objects.filter(pk=self.proyecto.pk).update(coordinador=self.coordinador)
         self.url = f"/api/proyectos/{self.proyecto.id_proyecto}/tutor/"
 
     def test_listado_tutores_disponibles_solo_activos(self):
@@ -910,6 +912,8 @@ class AsignarMentorProyectoTests(APITestCase):
         )
         # El signal o service crea el Proyecto al aprobarse la iniciativa
         self.proyecto = Proyecto.objects.get(iniciativa=self.iniciativa)
+        # Al aprobar se elige el coordinador a cargo: solo él ve y gestiona la iniciativa
+        Proyecto.objects.filter(pk=self.proyecto.pk).update(coordinador=self.coordinador)
 
     def test_listar_mentores_disponibles(self):
         """El coordinador puede listar mentores activos; excluye inactivos."""

@@ -431,6 +431,64 @@ class GestionConvocatoriasTests(APITestCase):
         self.assertIsNotNone(notif)
         self.assertIn("Aprobada", notif.titulo)
 
+    def test_coordinador_solo_ve_las_iniciativas_de_sus_proyectos(self):
+        """El coordinador solo ve las iniciativas cuyos proyectos coordina; Dirección ve todas."""
+        from gestion_emprendimiento_2.models import Proyecto
+        from gestion_emprendimiento_2.services import crear_proyecto_desde_iniciativa
+
+        otro_coordinador = Usuario.objects.create(
+            nombre="Coordinador Otro", correo="otro@ufps.edu.co", google_id="coord-2", estado="activo"
+        )
+        UsuarioRol.objects.create(usuario=otro_coordinador, rol=self.rol_coordinador, estado="activo")
+
+        now = timezone.now()
+        conv = Convocatoria.objects.create(
+            nombre="Convocatoria Abierta",
+            fecha_apertura=now - timedelta(days=2),
+            fecha_cierre=now + timedelta(days=10),
+            estado="abierta",
+        )
+
+        def iniciativa(nombre, coordinador=None, estado="aprobada"):
+            ini = Iniciativa.objects.create(
+                convocatoria=conv, usuario=self.estudiante, nombre=nombre,
+                tipo="emprendimiento", origen_academico="asignatura", estado=estado,
+            )
+            if coordinador is not None:
+                crear_proyecto_desde_iniciativa(ini, coordinador=coordinador)
+            return ini
+
+        propia = iniciativa("Propia", self.coordinador)
+        ajena = iniciativa("De otro coordinador", otro_coordinador)
+        pendiente = iniciativa("Pendiente", estado="pendiente")
+        cancelada = iniciativa("Cancelada", self.coordinador)
+        Proyecto.objects.filter(iniciativa=cancelada).update(estado=Proyecto.Estado.CANCELADO)
+
+        def ids(res):
+            self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+            return {i["id_iniciativa"] for i in res.data}
+
+        # El coordinador solo ve la que coordina (ni la ajena, ni la pendiente, ni la cancelada)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_coordinador}")
+        self.assertEqual(ids(self.client.get("/api/iniciativas/")), {propia.id_iniciativa})
+        # Y tampoco puede abrir ni modificar una ajena por su URL
+        res = self.client.get(f"/api/iniciativas/{ajena.id_iniciativa}/")
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+        res = self.client.patch(f"/api/iniciativas/{ajena.id_iniciativa}/cambiar-estado/", {"estado": "rechazada"}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(Iniciativa.objects.get(pk=ajena.pk).estado, "aprobada")
+
+        # Dirección del Programa sigue viendo todas
+        todas = {propia.id_iniciativa, ajena.id_iniciativa, pendiente.id_iniciativa, cancelada.id_iniciativa}
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_direccion}")
+        self.assertEqual(ids(self.client.get("/api/iniciativas/")), todas)
+
+        # Quien es Dirección y coordinador a la vez: depende del rol desde el que consulta
+        UsuarioRol.objects.create(usuario=self.direccion, rol=self.rol_coordinador, estado="activo")
+        Proyecto.objects.filter(iniciativa=ajena).update(coordinador=self.direccion)
+        self.assertEqual(ids(self.client.get("/api/iniciativas/", HTTP_X_ROL_ACTIVO="direccion_del_programa")), todas)
+        self.assertEqual(ids(self.client.get("/api/iniciativas/", HTTP_X_ROL_ACTIVO="coordinador")), {ajena.id_iniciativa})
+
     def test_aprobar_fuera_de_la_api_tambien_crea_proyecto(self):
         """Aprobar guardando el modelo directamente (p. ej. desde el admin) crea el proyecto."""
         from .models import Iniciativa
