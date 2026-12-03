@@ -32,9 +32,17 @@ def radicado(iniciativa):
     return f"UFPS-POST-{anio}-{iniciativa.id_iniciativa:04d}"
 
 
-def nivel_madurez(iniciativa):
-    """Nivel vigente (M0–M9) del proyecto de la iniciativa; None si aún no tiene proyecto."""
+def _proyecto_vigente(iniciativa):
+    """Proyecto activo de la iniciativa; HU-22 conserva los cancelados para trazabilidad."""
     proyecto = getattr(iniciativa, "proyecto", None)
+    if proyecto is None or proyecto.estado == "cancelado":
+        return None
+    return proyecto
+
+
+def nivel_madurez(iniciativa):
+    """Nivel vigente (M0–M9) del proyecto de la iniciativa; None si aún no tiene proyecto vigente."""
+    proyecto = _proyecto_vigente(iniciativa)
     if proyecto is None:
         return None
     # Los registros vienen precargados del más reciente al más antiguo
@@ -120,7 +128,7 @@ COLUMNAS_INFORME = [
 
 def fila_informe(iniciativa):
     equipo = getattr(iniciativa, "equipo", None)
-    proyecto = getattr(iniciativa, "proyecto", None)
+    proyecto = _proyecto_vigente(iniciativa)
     tutor = proyecto.tutor if proyecto else None
     fecha = timezone.localtime(iniciativa.fecha_postulacion) if iniciativa.fecha_postulacion else None
     return [
@@ -153,12 +161,12 @@ def resumen_informe(iniciativas):
     return {
         "total": len(iniciativas),
         "publicadas_catalogo": sum(1 for i in iniciativas if esta_publicada(i)),
-        "con_proyecto": sum(1 for i in iniciativas if getattr(i, "proyecto", None) is not None),
+        "con_proyecto": sum(1 for i in iniciativas if _proyecto_vigente(i) is not None),
         "por_estado": contar(i.get_estado_display() for i in iniciativas),
         "por_tipo": contar(i.get_tipo_display() for i in iniciativas),
         "por_origen": contar(i.get_origen_academico_display() for i in iniciativas),
         "por_madurez": contar(
-            etiqueta_madurez(nivel_madurez(i)) for i in iniciativas if getattr(i, "proyecto", None) is not None
+            etiqueta_madurez(nivel_madurez(i)) for i in iniciativas if _proyecto_vigente(i) is not None
         ),
     }
 

@@ -267,3 +267,17 @@ class InformesTests(CatalogoBaseTests):
         self.autenticar(self.estudiante, "estudiante")
         self.assertEqual(self.client.get(URL_RESUMEN).status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(self.client.get(URL_EXPORTAR).status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_iniciativa_rechazada_con_proyecto_cancelado_no_cuenta_en_informe(self):
+        self.aprobada.estado = "rechazada"
+        self.aprobada.save()
+
+        res = self.resumen()
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["con_proyecto"], 0)
+        self.assertEqual(res.data["por_madurez"], [])
+
+        csv_res = self.exportar(formato="csv", estado="rechazada")
+        filas = list(csv.reader(io.StringIO(csv_res.content.decode("utf-8-sig"))))
+        rechazadas = {fila[1]: dict(zip(filas[0], fila)) for fila in filas[1:]}
+        self.assertEqual(rechazadas["Riego inteligente"]["Nivel de madurez"], "Sin proyecto")
