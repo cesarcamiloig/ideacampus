@@ -12,8 +12,8 @@ const STORAGE_PREFIX = "ideacampus:postulaciones:";
  * consumido por la interfaz de usuario de expedientes y postulaciones.
  */
 function normalizarIniciativaParaUI(item) {
-  const anio = item.fecha_postulacion ? new Date(item.fecha_postulacion).getFullYear() : 2026;
-  const radicado = item.radicado || `UFPS-POST-${anio}-${String(item.id_iniciativa || 1).padStart(4, "0")}`;
+  const anio = item.fecha_postulacion ? new Date(item.fecha_postulacion).getFullYear() : new Date().getFullYear();
+  const radicado = item.radicado || `UFPS-POST-${anio}-${String(item.id_iniciativa ?? "").padStart(4, "0")}`;
 
   return {
     id: `ini-${item.id_iniciativa}`,
@@ -26,29 +26,30 @@ function normalizarIniciativaParaUI(item) {
     equipo_nombre: item.equipo_nombre || null,
     // { id_proyecto, tiene_tutor, tiene_evaluador, mentores_asignados } o null si aún no hay proyecto
     proyecto: item.proyecto || null,
+    // Solo datos reales del backend: si falta uno queda vacío y la interfaz no inventa nada
     convocatoria: {
       id_convocatoria: item.convocatoria,
-      nombre: item.convocatoria_nombre || "Convocatoria Institucional UFPS",
-      categoria: item.convocatoria_categoria || "Innovación Tecnológica",
-      periodo_nombre: "Periodo Académico 2026",
+      nombre: item.convocatoria_nombre || null,
+      categoria: item.convocatoria_categoria || null,
+      periodo_nombre: item.periodo_nombre || null,
     },
     iniciativa: {
       titulo: item.nombre,
-      categoria: item.sector_tecnologico || (item.tipo === "innovacion" ? "Innovación Tecnológica" : "Emprendimiento"),
-      resumen_ejecutivo: item.descripcion || "Sin resumen registrado",
-      problema_solucion: item.descripcion || "Definido en expediente institucional",
-      trl_inicial: item.etapa_actual || "M1",
-      impacto_esperado: item.sector_tecnologico || "Programa de Ingeniería de Sistemas UFPS",
+      categoria: item.sector_tecnologico || null,
+      resumen_ejecutivo: item.descripcion || "",
+      problema_solucion: item.descripcion || "",
+      trl_inicial: item.etapa_actual || null,
+      impacto_esperado: null,
     },
     origen_academico: {
-      tipo: item.origen_academico || "asignatura",
+      tipo: item.origen_academico || null,
       asignatura_nombre: item.detalle_origen || "",
-      descripcion_origen: item.detalle_origen || "Declaración formativa institucional UFPS",
+      descripcion_origen: item.detalle_origen || "",
     },
     equipo: {
       lider: {
         id_usuario: item.usuario,
-        nombre: item.usuario_nombre || "Estudiante Postulante",
+        nombre: item.usuario_nombre || "",
         correo: item.usuario_correo || "",
         rol: "Líder de Iniciativa",
       },
@@ -162,14 +163,21 @@ export async function registrarPostulacion(postulacionData, usuario, convocatori
       formData.append(campo, valor);
     }
   } else {
-    formData.append("convocatoria", postulacionData.convocatoria || postulacionData.id_convocatoria);
-    formData.append("nombre", (postulacionData.nombre || postulacionData.titulo || "Iniciativa de Innovación").slice(0, 150));
-    formData.append("descripcion", postulacionData.descripcion || postulacionData.resumen_ejecutivo || "Iniciativa registrada");
-    formData.append("tipo", postulacionData.tipo || "emprendimiento");
-    formData.append("origen_academico", postulacionData.origen_academico || "asignatura");
-    formData.append("detalle_origen", (postulacionData.detalle_origen || postulacionData.asignatura_nombre || "Origen UFPS").slice(0, 150));
-    formData.append("sector_tecnologico", (postulacionData.sector_tecnologico || postulacionData.categoria || "Software").slice(0, 100));
-    formData.append("etapa_actual", (postulacionData.etapa_actual || postulacionData.trl_inicial || "M1").slice(0, 50));
+    // Solo lo que escribió el estudiante: nada de valores por defecto inventados. Si falta un
+    // campo obligatorio, el backend responde 400 y el formulario muestra el error.
+    const campos = {
+      convocatoria: postulacionData.convocatoria || postulacionData.id_convocatoria,
+      nombre: (postulacionData.nombre || postulacionData.titulo || "").trim().slice(0, 150),
+      descripcion: (postulacionData.descripcion || postulacionData.resumen_ejecutivo || "").trim(),
+      tipo: postulacionData.tipo,
+      origen_academico: postulacionData.origen_academico,
+      detalle_origen: (postulacionData.detalle_origen || postulacionData.asignatura_nombre || "").trim().slice(0, 150),
+      sector_tecnologico: (postulacionData.sector_tecnologico || postulacionData.categoria || "").trim().slice(0, 100),
+      etapa_actual: (postulacionData.etapa_actual || postulacionData.trl_inicial || "").trim().slice(0, 50),
+    };
+    Object.entries(campos).forEach(([campo, valor]) => {
+      if (valor !== undefined && valor !== null && valor !== "") formData.append(campo, valor);
+    });
 
     if (postulacionData.documento_adjunto instanceof File) {
       formData.append("documento_adjunto", postulacionData.documento_adjunto);

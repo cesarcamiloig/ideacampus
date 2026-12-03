@@ -318,16 +318,21 @@ export default function BancoIniciativasView({ titulo = "Banco de Iniciativas y 
                     {item.iniciativa?.resumen_ejecutivo || item.descripcion}
                   </p>
                   <div className="mt-1.5 flex items-center gap-2">
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                      {item.iniciativa?.categoria || "Software"}
-                    </span>
-                    <span className="text-[11px] font-bold text-ufps">TRL: {item.iniciativa?.trl_inicial || "M1"}</span>
+                    {/* Solo datos reales: si falta el sector o la etapa no se muestra nada inventado */}
+                    {item.iniciativa?.categoria && (
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                        {item.iniciativa.categoria}
+                      </span>
+                    )}
+                    {item.iniciativa?.trl_inicial && (
+                      <span className="text-[11px] font-bold text-ufps">Etapa: {item.iniciativa.trl_inicial}</span>
+                    )}
                   </div>
                 </td>
 
                 <td className={`${TABLA_TD} align-top`}>
                   <p className="font-semibold text-slate-900">
-                    {item.equipo?.lider?.nombre || item.usuario_nombre || "Estudiante"}
+                    {item.equipo?.lider?.nombre || item.usuario_nombre || "Sin nombre registrado"}
                   </p>
                   <p className="font-mono text-xs text-slate-500">{item.equipo?.lider?.correo || item.usuario_correo}</p>
                 </td>

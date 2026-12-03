@@ -201,10 +201,9 @@ function LoginPage({ onLoginSuccess, onVerCatalogo }) {
     initialized.current = true;
 
     async function handleCredentialResponse(response) {
-      console.log("[Google] Callback ejecutado");
 
       if (!response?.credential) {
-        console.error("[Google] La respuesta no contiene un token credential", response);
+        console.error("[Google] La respuesta no contiene un token credential");
         setErrorMessage("La respuesta de Google no contiene un token válido.");
         setStatus("error");
         return;
@@ -219,8 +218,8 @@ function LoginPage({ onLoginSuccess, onVerCatalogo }) {
 
       setStatus("loading");
       try {
-        const data = await authenticateWithGoogle(response.credential, rolActual);
-        console.log("Sesión iniciada:", data.usuario);
+        // No se registra nada del usuario en la consola del navegador
+        await authenticateWithGoogle(response.credential, rolActual);
         onLoginSuccessRef.current();
       } catch (err) {
         console.error(err);
