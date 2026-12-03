@@ -510,6 +510,8 @@ class AsignacionEvaluadorProyectoTests(APITestCase):
         )
         UsuarioRol.objects.create(usuario=coordinador, rol=rol_coordinador, estado="activo")
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {generar_token(coordinador, 'coordinador')}")
+        # El coordinador solo gestiona los proyectos que tiene a cargo
+        Proyecto.objects.filter(pk=self.proyecto.pk).update(coordinador=coordinador)
 
         # Sin evaluador todavía
         res = self.client.get(self.url)
@@ -536,6 +538,7 @@ class AsignacionEvaluadorProyectoTests(APITestCase):
             nombre="Otra iniciativa", tipo="innovacion", origen_academico="asignatura", estado="aprobada",
         )
         otro = Proyecto.objects.get(iniciativa=otra)
+        Proyecto.objects.filter(pk=otro.pk).update(coordinador=coordinador)
         res = self.client.patch(
             f"/api/proyectos/{otro.id_proyecto}/evaluador/", {"id_evaluador": self.evaluador.id_usuario}, format="json"
         )

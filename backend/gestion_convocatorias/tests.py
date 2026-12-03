@@ -478,6 +478,22 @@ class GestionConvocatoriasTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(Iniciativa.objects.get(pk=ajena.pk).estado, "aprobada")
 
+        # Tampoco gestiona tutor, evaluador ni mentores de un proyecto ajeno
+        id_ajeno = Proyecto.objects.get(iniciativa=ajena).pk
+        for metodo, url, datos in (
+            ("get", f"/api/proyectos/{id_ajeno}/evaluador/", None),
+            ("patch", f"/api/proyectos/{id_ajeno}/evaluador/", {"id_evaluador": None}),
+            ("patch", f"/api/proyectos/{id_ajeno}/tutor/", {"id_tutor": None}),
+            ("get", f"/api/proyectos/mentores/disponibles/?id_proyecto={id_ajeno}", None),
+            ("post", f"/api/proyectos/{id_ajeno}/mentores/", {"id_mentor": 1}),
+            ("delete", f"/api/proyectos/{id_ajeno}/mentores/1/", None),
+        ):
+            res = getattr(self.client, metodo)(url, datos, format="json") if datos is not None else getattr(self.client, metodo)(url)
+            self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND, f"{metodo.upper()} {url}: {res.status_code}")
+        # En el suyo sí
+        id_propio = Proyecto.objects.get(iniciativa=propia).pk
+        self.assertEqual(self.client.get(f"/api/proyectos/{id_propio}/evaluador/").status_code, status.HTTP_200_OK)
+
         # Dirección del Programa sigue viendo todas
         todas = {propia.id_iniciativa, ajena.id_iniciativa, pendiente.id_iniciativa, cancelada.id_iniciativa}
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_direccion}")

@@ -28,6 +28,7 @@ from .services import (
     proyectos_del_estudiante,
     proyectos_del_tutor,
     consultar_emprendimientos_madurez_maxima,
+    es_proyecto_ajeno_al_coordinador,
 )
 from .trazabilidad import obtener_trayectoria
 from .serializers import (
@@ -708,6 +709,8 @@ class AsignarEvaluadorView(APIView):
         proyecto = Proyecto.objects.select_related('evaluador').filter(pk=id_proyecto).first()
         if proyecto is None:
             return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
+        if es_proyecto_ajeno_al_coordinador(request.user, proyecto):
+            return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
         evaluador = proyecto.evaluador
         return Response(
             {
@@ -723,6 +726,8 @@ class AsignarEvaluadorView(APIView):
     def patch(self, request, id_proyecto):
         proyecto = Proyecto.objects.exclude(estado=Proyecto.Estado.CANCELADO).filter(pk=id_proyecto).first()
         if proyecto is None:
+            return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
+        if es_proyecto_ajeno_al_coordinador(request.user, proyecto):
             return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
 
         if 'id_evaluador' not in request.data:
@@ -802,6 +807,8 @@ class AsignarTutorView(APIView):
             .first()
         )
         if proyecto is None:
+            return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
+        if es_proyecto_ajeno_al_coordinador(request.user, proyecto):
             return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
 
         # Regla de negocio HU-05: Solo se pueden asignar tutores a iniciativas validadas / aprobadas
@@ -1008,6 +1015,9 @@ class MentoresDisponiblesView(APIView):
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
+        if proyecto_id and es_proyecto_ajeno_al_coordinador(request.user, proyecto_id):
+            return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
+
         mentores = obtener_mentores_disponibles(id_proyecto=proyecto_id)
         serializer = MentorDisponibleSerializer(mentores, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -1026,12 +1036,17 @@ class AsignarMentorProyectoView(APIView):
         data = request.data.copy() if hasattr(request.data, "copy") else dict(request.data)
         if id_proyecto is not None:
             data["id_proyecto"] = id_proyecto
+        # Antes de validar: un proyecto ajeno al coordinador no revela nada
+        if id_proyecto is not None and es_proyecto_ajeno_al_coordinador(request.user, id_proyecto):
+            return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
 
         serializer = AsignarMentorSerializer(data=data)
         serializer.is_valid(raise_exception=True)
 
         id_proy = serializer.validated_data["id_proyecto"]
         id_ment = serializer.validated_data["id_mentor"]
+        if es_proyecto_ajeno_al_coordinador(request.user, id_proy):
+            return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
 
         asignacion, fue_creado = asignar_mentor_a_proyecto(
             id_proyecto=id_proy,
@@ -1078,6 +1093,9 @@ class DesasignarMentorProyectoView(APIView):
                 {"error": "'id_proyecto' e 'id_mentor' deben ser números enteros válidos."},
                 status=status.HTTP_400_BAD_REQUEST
             )
+
+        if es_proyecto_ajeno_al_coordinador(request.user, target_proyecto):
+            return Response({"error": "Proyecto no encontrado."}, status=status.HTTP_404_NOT_FOUND)
 
         asignacion = desasignar_mentor_de_proyecto(
             id_proyecto=target_proyecto,

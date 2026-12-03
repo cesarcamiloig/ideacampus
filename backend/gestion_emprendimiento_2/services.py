@@ -10,6 +10,46 @@ from .models import EquipoEmprendedor, Proyecto, ProyectoMentor, usuarios_con_ro
 
 ESTADOS_APROBADOS = ("aprobada", "aceptada")
 
+# Roles que ven y gestionan todas las iniciativas y proyectos del programa
+ROLES_VEN_TODO = ("admin", "direccion_del_programa", "direccion")
+
+
+def alcance_de_iniciativas(usuario):
+    """
+    Qué iniciativas y proyectos puede ver o gestionar el usuario:
+    - "todas": Dirección del Programa y admin.
+    - "coordinadas": el coordinador, solo las de los proyectos que tiene a cargo.
+    - "propias": los demás.
+    Manda el rol activo (desde qué rol consulta): quien es Dirección y coordinador a la vez
+    ve todas como Dirección y solo las suyas como coordinador.
+    """
+    rol_activo = getattr(usuario, "rol_activo", "") or ""
+    roles = getattr(usuario, "roles_asignados", []) or []
+    if rol_activo in ROLES_VEN_TODO:
+        return "todas"
+    if rol_activo == "coordinador":
+        return "coordinadas"
+    if any(rol in roles for rol in ROLES_VEN_TODO):
+        return "todas"
+    if "coordinador" in roles:
+        return "coordinadas"
+    return "propias"
+
+
+def es_proyecto_ajeno_al_coordinador(usuario, proyecto):
+    """
+    True si el usuario actúa como coordinador y el proyecto no es uno de los que coordina.
+    Acepta el proyecto o su id. Dirección y admin nunca quedan limitados.
+    """
+    if alcance_de_iniciativas(usuario) != "coordinadas":
+        return False
+    id_coordinador = (
+        proyecto.coordinador_id
+        if isinstance(proyecto, Proyecto)
+        else Proyecto.objects.filter(pk=proyecto).values_list("coordinador_id", flat=True).first()
+    )
+    return id_coordinador != usuario.id_usuario
+
 
 def proyectos_del_estudiante(usuario):
     """

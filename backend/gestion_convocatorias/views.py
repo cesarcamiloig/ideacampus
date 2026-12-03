@@ -13,6 +13,7 @@ from gestion_administrativa.authentication import JWTAuthentication
 from gestion_administrativa.permissions import TieneRolPermitido
 from gestion_emprendimiento_2.models import Proyecto
 from gestion_emprendimiento_2.services import (
+    alcance_de_iniciativas,
     coordinadores_activos,
     crear_proyecto_desde_iniciativa,
 )
@@ -398,33 +399,9 @@ class IniciativaViewSet(viewsets.ModelViewSet):
             'documentos', 'proyecto__asignaciones_mentor'
         ).order_by('-fecha_postulacion')
 
-    # Roles que ven todas las iniciativas del programa
-    ROLES_VEN_TODAS = ('admin', 'direccion_del_programa', 'direccion')
-
-    def _alcance(self, usuario):
-        """
-        Qué iniciativas puede ver el usuario:
-        - 'todas': Dirección del Programa y admin.
-        - 'coordinadas': el coordinador, solo las de los proyectos que tiene a cargo.
-        - 'propias': los demás (el estudiante ve las que postuló).
-        Manda el rol activo (desde qué rol consulta): quien es Dirección y coordinador a la vez
-        ve todas como Dirección y solo las suyas como coordinador.
-        """
-        rol_activo = getattr(usuario, 'rol_activo', '') or ''
-        roles = getattr(usuario, 'roles_asignados', []) or []
-        if rol_activo in self.ROLES_VEN_TODAS:
-            return 'todas'
-        if rol_activo == 'coordinador':
-            return 'coordinadas'
-        if any(rol in roles for rol in self.ROLES_VEN_TODAS):
-            return 'todas'
-        if 'coordinador' in roles:
-            return 'coordinadas'
-        return 'propias'
-
     def get_queryset(self):
         usuario = self.request.user
-        alcance = self._alcance(usuario)
+        alcance = alcance_de_iniciativas(usuario)
         if alcance == 'todas':
             iniciativas = Iniciativa.objects.all()
         elif alcance == 'coordinadas':

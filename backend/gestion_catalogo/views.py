@@ -9,6 +9,8 @@ from rest_framework.views import APIView
 from gestion_administrativa.authentication import JWTAuthentication
 from gestion_administrativa.permissions import TieneRolPermitido
 from gestion_convocatorias.models import Convocatoria, Iniciativa
+from gestion_emprendimiento_2.models import Proyecto
+from gestion_emprendimiento_2.services import alcance_de_iniciativas
 
 from .models import ESTADOS_AUTORIZABLES, PublicacionCatalogo
 from .serializers import CatalogoGestionSerializer, CatalogoPublicoSerializer, PublicacionCatalogoSerializer
@@ -24,6 +26,16 @@ from .services import (
 
 # HU-15: el catálogo y los informes los gestiona la coordinación de emprendimiento
 ROLES_GESTION_CATALOGO = ("coordinador",)
+
+
+def del_usuario(qs, usuario):
+    """
+    Limita las iniciativas a las que el usuario puede ver: el coordinador, solo las de los
+    proyectos que coordina (sin las canceladas), igual que en Proyectos.
+    """
+    if alcance_de_iniciativas(usuario) == "coordinadas":
+        return qs.filter(proyecto__coordinador=usuario).exclude(proyecto__estado=Proyecto.Estado.CANCELADO)
+    return qs
 
 
 def iniciativas_publicadas():
@@ -74,7 +86,7 @@ class CatalogoGestionListView(APIView):
     roles_permitidos = ROLES_GESTION_CATALOGO
 
     def get(self, request):
-        qs = iniciativas_con_detalle().filter(estado__in=ESTADOS_AUTORIZABLES).order_by("nombre")
+        qs = del_usuario(iniciativas_con_detalle().filter(estado__in=ESTADOS_AUTORIZABLES), request.user).order_by("nombre")
         return Response(CatalogoGestionSerializer(qs, many=True).data)
 
 
@@ -88,7 +100,7 @@ class CatalogoGestionDetalleView(APIView):
     roles_permitidos = ROLES_GESTION_CATALOGO
 
     def put(self, request, id_iniciativa):
-        iniciativa = iniciativas_con_detalle().filter(pk=id_iniciativa).first()
+        iniciativa = del_usuario(iniciativas_con_detalle(), request.user).filter(pk=id_iniciativa).first()
         if iniciativa is None:
             return Response({"error": "Iniciativa no encontrada."}, status=status.HTTP_404_NOT_FOUND)
 

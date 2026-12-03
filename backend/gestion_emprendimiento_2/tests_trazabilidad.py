@@ -24,6 +24,9 @@ class TrazabilidadBase(EvaluacionBaseTests):
         self.p1 = self.crear_periodo("2026-1", "2026-01-15", vigente=True)
         super().setUp()
         self.iniciativa = self.proyecto.iniciativa
+        # Al aprobar se elige el coordinador a cargo: solo él gestiona el proyecto
+        Proyecto.objects.filter(pk=self.proyecto.pk).update(coordinador=self.usuarios["coordinador"])
+        self.proyecto.refresh_from_db()
         rol, _ = Rol.objects.get_or_create(nombre_rol="direccion_del_programa")
         direccion = Usuario.objects.create(nombre="Dirección", correo="dir@ufps.edu.co", google_id="gid-dir-22")
         UsuarioRol.objects.create(usuario=direccion, rol=rol, estado="activo")
