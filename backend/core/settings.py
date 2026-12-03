@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
@@ -15,17 +16,19 @@ load_dotenv()
 
 # DEBUG apagado por defecto: en desarrollo se enciende con DJANGO_DEBUG=True en el .env
 DEBUG = os.getenv('DJANGO_DEBUG', 'False').lower() in ('true', '1', 'yes')
+TESTING = 'test' in sys.argv
 
 
 def secreto(nombre, respaldo_desarrollo):
     """
-    Lee un secreto del entorno. En desarrollo (DEBUG) hay un respaldo para poder arrancar sin
-    configurarlo; en producción es obligatorio, para no usar nunca un valor publicado en el repo.
+    Lee un secreto del entorno. En desarrollo (DEBUG) o pruebas (TESTING) hay un respaldo para
+    poder arrancar sin configurarlo; en producción es obligatorio, para no usar nunca un valor
+    publicado en el repo.
     """
     valor = os.getenv(nombre)
     if valor:
         return valor
-    if DEBUG:
+    if DEBUG or TESTING:
         return respaldo_desarrollo
     raise ImproperlyConfigured(
         f"Falta la variable de entorno {nombre}. En producción es obligatoria "
@@ -179,8 +182,6 @@ WSGI_APPLICATION = 'core.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-import sys
-
 # Compatibilidad con TiDB Cloud Serverless (MySQL 8.0.11+)
 try:
     from django.db.backends.mysql.features import DatabaseFeatures
@@ -275,7 +276,7 @@ else:
             'OPTIONS': db_options,
         }
     }
-if 'test' in sys.argv:
+if TESTING:
     DATABASES['default'] = {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': ':memory:',
@@ -355,7 +356,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # ---------------------------------------------------------------------------
 # Seguridad en producción (DEBUG apagado): solo HTTPS y cookies seguras
 # ---------------------------------------------------------------------------
-if not DEBUG:
+if not DEBUG and not TESTING:
     # Render (y otros) terminan el HTTPS en un proxy y avisan con X-Forwarded-Proto
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SECURE_SSL_REDIRECT = os.getenv('DJANGO_SECURE_SSL_REDIRECT', 'True').lower() in ('true', '1', 'yes')
