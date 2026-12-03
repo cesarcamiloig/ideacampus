@@ -1,14 +1,13 @@
 import React, { useState, useEffect } from "react";
 import {
   CheckCircle2,
-  Clock,
   Sparkles,
   ShieldCheck,
-  User,
   GraduationCap,
   Layers,
   Award,
   BookOpen,
+  Compass,
 } from "lucide-react";
 import { obtenerMiEquipo, obtenerMisIniciativasAprobadas } from "../../gestion_emprendimiento_2/services/equipoService";
 import MainLayout from "../components/layout/MainLayout";
@@ -29,11 +28,25 @@ import EvaluacionHitosPage from "../../gestion_evaluacion/pages/EvaluacionHitosP
 import HistorialEvaluacionesPage from "../../gestion_evaluacion/pages/HistorialEvaluacionesPage";
 import DashboardAnaliticaPage from "../../gestion_analitica/pages/DashboardAnaliticaPage";
 import CatalogoInformesPage from "../../gestion_catalogo/pages/CatalogoInformesPage";
-import { BOTON_PRIMARIO, CabeceraTarjeta, Cargando, Tarjeta } from "../../../components/ui";
+import { Cargando, EstadoVacio, Tarjeta } from "../../../components/ui";
 
 // Roles que pueden consultar las iniciativas en nivel máximo de madurez (HU-13)
 // El tutor no consulta Propiedad Intelectual
 const ROLES_PROPIEDAD_INTELECTUAL = ["admin", "coordinador", "direccion_del_programa", "direccion"];
+
+// Si el módulo pedido no tiene pantalla, lleva al módulo de inicio del rol. Si ya es el de inicio,
+// muestra un aviso breve en lugar de quedarse en blanco.
+function IrAlInicio({ esInicio, onIr }) {
+  useEffect(() => {
+    if (!esInicio) onIr();
+  }, [esInicio, onIr]);
+  if (!esInicio) return <Cargando texto="Cargando…" />;
+  return (
+    <EstadoVacio icono={Compass} titulo="Elige una opción del menú">
+      Selecciona en el menú lateral el módulo con el que quieres trabajar.
+    </EstadoVacio>
+  );
+}
 
 export const ROLE_CONFIG = {
   estudiante: {
@@ -137,13 +150,6 @@ export const ROLE_CONFIG = {
           "Control formal de la trayectoria de cada proyecto a través de sus etapas.",
         actionLabel: "Revisar avance",
       },
-      acompanamiento: {
-        title: "Registro de Tutorías",
-        desc: "Bitácora digital de reuniones, acuerdos, horas de acompañamiento y observaciones.",
-        details:
-          "Generación de actas y trazabilidad del acompañamiento docente brindado a cada equipo.",
-        actionLabel: "Registrar nueva sesión",
-      },
       perfil: {
         title: "Mi Perfil Académico",
         desc: "Información de especialidad, áreas de conocimiento y nivel académico para asignación de iniciativas.",
@@ -155,27 +161,14 @@ export const ROLE_CONFIG = {
   },
   mentor: {
     roleName: "Mentor Especializado",
-    defaultModule: "mentorias",
+    // Sus módulos de mentorías y asesorías aún no existen: entra a su perfil
+    defaultModule: "perfil",
     icon: Award,
     subtitle:
       "Mentoría experta en validación de mercado, modelo de negocio y vinculación externa.",
     description:
       "Asesora a las iniciativas en etapas intermedias y avanzadas para fortalecer su factibilidad comercial y vinculación con el sector productivo.",
     modules: {
-      mentorias: {
-        title: "Mentorías Asignadas",
-        desc: "Iniciativas en fase de validación que requieren mentoría especializada en tu campo.",
-        details:
-          "Revisión de prototipos, propuesta de valor y retroalimentación técnica o de negocio.",
-        actionLabel: "Ver mentorías",
-      },
-      acompanamiento: {
-        title: "Sesiones de Asesoría",
-        desc: "Agendamiento de sesiones especializadas y seguimiento a compromisos con los emprendedores.",
-        details:
-          "Registro del tiempo dedicado y recomendaciones para la maduración del producto.",
-        actionLabel: "Gestionar sesiones",
-      },
       perfil: {
         title: "Mi Perfil Profesional",
         desc: "Área de especialización, disponibilidad horaria y enlaces de contacto profesional.",
@@ -353,10 +346,6 @@ export default function RoleDashboardPage({ role, onNavigate, defaultModule, mos
     }
   }
 
-  const currentModuleData =
-    roleConfig.modules[activeModule] ||
-    Object.values(roleConfig.modules)[0];
-
   return (
     <MainLayout
       activeModule={activeModule}
@@ -434,48 +423,12 @@ export default function RoleDashboardPage({ role, onNavigate, defaultModule, mos
               encabezado={normalizedRole !== "coordinador"}
             />
           ) : (
-            /* DETALLE DEL MÓDULO SELECCIONADO (PARA OTROS ROLES) */
-            <Tarjeta
-              cabecera={
-                <CabeceraTarjeta
-                  seccion={currentModuleData.tag ? `Módulo seleccionado · ${currentModuleData.tag}` : "Módulo seleccionado"}
-                  titulo={currentModuleData.title}
-                  acciones={
-                    esAcompanante && (
-                      <button type="button" onClick={() => cambiarModulo("perfil")} className={BOTON_PRIMARIO}>
-                        <User className="h-4 w-4" aria-hidden="true" />
-                        Actualizar Mi Perfil
-                      </button>
-                    )
-                  }
-                />
-              }
-            >
-              <div className="space-y-4">
-                <p className="text-sm leading-relaxed text-slate-700">{currentModuleData.details}</p>
-
-                <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
-                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-ufps" aria-hidden="true" />
-                  <div>
-                    <p className="font-semibold text-slate-900">Módulo en etapa de integración continua</p>
-                    <p className="mt-0.5 text-slate-600">
-                      La estructura institucional, la navegación y la sesión para el rol de{" "}
-                      <strong className="text-slate-800">{roleConfig.roleName}</strong> se encuentran 100% operativas. Los
-                      componentes específicos de este módulo se cargarán automáticamente conforme avancen las historias de
-                      usuario del equipo.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-xs text-slate-500">
-                  <span className="flex items-center gap-1.5">
-                    <ShieldCheck className="h-4 w-4 text-slate-400" aria-hidden="true" />
-                    Validado con Google Workspace UFPS
-                  </span>
-                  <span>Base de Datos MySQL Railway conectada</span>
-                </div>
-              </div>
-            </Tarjeta>
+            /* Módulo sin pantalla (p. ej. una alerta que apunta a uno que aún no existe): se va al inicio del rol */
+            <IrAlInicio
+              key={activeModule}
+              esInicio={activeModule === roleConfig.defaultModule}
+              onIr={() => cambiarModulo(roleConfig.defaultModule)}
+            />
           )}
         </div>
       )}

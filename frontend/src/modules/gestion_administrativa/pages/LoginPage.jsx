@@ -49,10 +49,12 @@ function FondoCampus() {
 function RuedaCarga() {
   return (
     <div
-      className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-ufps/75 backdrop-blur-[2px] animate-desvanecer"
+      className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-ufps/25 animate-desvanecer"
       aria-hidden="true"
     >
-      <svg viewBox="0 0 50 50" className="h-16 w-16 animate-[spin_2s_linear_infinite] motion-reduce:animate-none">
+      {/* Disco rojo propio: la rueda blanca se ve aunque quede sobre el selector o el botón de Google */}
+      <span className="inline-flex rounded-full bg-ufps p-3 shadow-[0_8px_24px_rgba(90,12,20,0.45)] ring-1 ring-white/20">
+      <svg viewBox="0 0 50 50" className="h-14 w-14 animate-[spin_2s_linear_infinite] motion-reduce:animate-none">
         {/* Riel tenue */}
         <circle cx="25" cy="25" r="20" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="4.5" />
         {/* Arco continuo animado */}
@@ -68,6 +70,7 @@ function RuedaCarga() {
           className="animate-arco motion-reduce:animate-none"
         />
       </svg>
+      </span>
     </div>
   );
 }

@@ -219,13 +219,10 @@ export default function MainLayout({
         tutor: [
             { id: "tutorias", label: "Mis Iniciativas Asignadas", icon: BookOpen },
             { id: "avance", label: "Avance de Proyectos", icon: ClipboardCheck },
-            { id: "acompanamiento", label: "Registro de Tutorías", icon: Users },
             { id: "perfil", label: "Mi Perfil Académico", icon: Award },
             { id: "alertas", label: "Centro de Alertas", icon: Bell },
         ],
         mentor: [
-            { id: "mentorias", label: "Mentorías Asignadas", icon: BookOpen },
-            { id: "acompanamiento", label: "Sesiones de Asesoría", icon: Users },
             { id: "perfil", label: "Mi Perfil Profesional", icon: Award },
             { id: "alertas", label: "Centro de Alertas", icon: Bell },
         ],
