@@ -1,13 +1,15 @@
-import React, { useState, useEffect } from "react";
+import React, { Suspense, lazy, useState, useEffect } from "react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import LoginPage from "./modules/gestion_administrativa/pages/LoginPage";
-import AdminParametrosPage from "./modules/gestion_administrativa/pages/AdminParametrosPage";
-import ConvocatoriasPage from "./modules/gestion_convocatorias/pages/ConvocatoriasPage";
-import RoleDashboardPage from "./modules/gestion_administrativa/pages/RoleDashboardPage";
+// El inicio de sesión va en la descarga inicial; el resto de la plataforma se descarga
+// después de entrar (o al abrir el catálogo), para que el login cargue rápido.
+const AdminParametrosPage = lazy(() => import("./modules/gestion_administrativa/pages/AdminParametrosPage"));
+const ConvocatoriasPage = lazy(() => import("./modules/gestion_convocatorias/pages/ConvocatoriasPage"));
+const RoleDashboardPage = lazy(() => import("./modules/gestion_administrativa/pages/RoleDashboardPage"));
+const CatalogoPublicoPage = lazy(() => import("./modules/gestion_catalogo/pages/CatalogoPublicoPage"));
 import { consumirBienvenidaPendiente } from "./modules/gestion_administrativa/services/authService";
-import CatalogoPublicoPage from "./modules/gestion_catalogo/pages/CatalogoPublicoPage";
 import { RUTA_CATALOGO } from "./modules/gestion_catalogo/utils/catalogoUtils";
-import { BOTON_PRIMARIO, BOTON_SECUNDARIO, SECCION, TARJETA } from "./components/ui";
+import { BOTON_PRIMARIO, BOTON_SECUNDARIO, Cargando, SECCION, TARJETA } from "./components/ui";
 
 // La app no usa router: la única ruta propia es el catálogo público (HU-15), que se abre sin sesión
 function useRuta() {
@@ -174,7 +176,16 @@ function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <AppContent />
+        {/* Mientras se descarga la parte de la app que corresponde */}
+        <Suspense
+          fallback={
+            <div className="flex min-h-screen items-center justify-center bg-superficie p-6">
+              <Cargando texto="Cargando GENNOVA…" />
+            </div>
+          }
+        >
+          <AppContent />
+        </Suspense>
       </AuthProvider>
     </ErrorBoundary>
   );

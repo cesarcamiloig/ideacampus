@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { Suspense, lazy, useState, useEffect } from "react";
 import {
   CheckCircle2,
   Sparkles,
@@ -11,23 +11,25 @@ import {
 } from "lucide-react";
 import { obtenerMiEquipo, obtenerMisIniciativasAprobadas } from "../../gestion_emprendimiento_2/services/equipoService";
 import MainLayout from "../components/layout/MainLayout";
+
+// Cada módulo se descarga solo cuando se abre (un estudiante no descarga, p. ej., el dashboard de Dirección)
+const TutorProfileForm = lazy(() => import("../../gestion_acompaniamiento/pages/TutorProfileForm"));
+const EstudianteIniciativasPage = lazy(() => import("../../gestion_convocatorias/pages/EstudianteIniciativasPage"));
+const EquipoPage = lazy(() => import("../../gestion_emprendimiento_2/pages/EquipoPage"));
+const EvidenciaForm = lazy(() => import("../../gestion_emprendimiento_2/pages/EvidenciaForm"));
+const AvanceProyectoPage = lazy(() => import("../../gestion_emprendimiento_2/pages/AvanceProyectoPage"));
+const ProyectosTutorPage = lazy(() => import("../../gestion_emprendimiento_2/pages/ProyectosTutorPage"));
+const PropiedadIntelectualPage = lazy(() => import("../../gestion_emprendimiento_2/pages/PropiedadIntelectualPage"));
+const PlanTrabajoPage = lazy(() => import("../../gestion_emprendimiento_2/pages/PlanTrabajoPage"));
+const BancoIniciativasView = lazy(() => import("../../gestion_convocatorias/components/BancoIniciativasView"));
+const AlertasPage = lazy(() => import("../../gestion_convocatorias/pages/AlertasPage"));
+const RubricasTab = lazy(() => import("../../gestion_evaluacion/components/RubricasTab"));
+const EvaluacionHitosPage = lazy(() => import("../../gestion_evaluacion/pages/EvaluacionHitosPage"));
+const HistorialEvaluacionesPage = lazy(() => import("../../gestion_evaluacion/pages/HistorialEvaluacionesPage"));
+const DashboardAnaliticaPage = lazy(() => import("../../gestion_analitica/pages/DashboardAnaliticaPage"));
+const CatalogoInformesPage = lazy(() => import("../../gestion_catalogo/pages/CatalogoInformesPage"));
 import BienvenidaBanner from "../components/BienvenidaBanner";
 import { useAuth } from "../../../context/AuthContext";
-import TutorProfileForm from "../../gestion_acompaniamiento/pages/TutorProfileForm";
-import EstudianteIniciativasPage from "../../gestion_convocatorias/pages/EstudianteIniciativasPage";
-import EquipoPage from "../../gestion_emprendimiento_2/pages/EquipoPage";
-import EvidenciaForm from "../../gestion_emprendimiento_2/pages/EvidenciaForm";
-import AvanceProyectoPage from "../../gestion_emprendimiento_2/pages/AvanceProyectoPage";
-import ProyectosTutorPage from "../../gestion_emprendimiento_2/pages/ProyectosTutorPage";
-import PropiedadIntelectualPage from "../../gestion_emprendimiento_2/pages/PropiedadIntelectualPage";
-import PlanTrabajoPage from "../../gestion_emprendimiento_2/pages/PlanTrabajoPage";
-import BancoIniciativasView from "../../gestion_convocatorias/components/BancoIniciativasView";
-import AlertasPage from "../../gestion_convocatorias/pages/AlertasPage";
-import RubricasTab from "../../gestion_evaluacion/components/RubricasTab";
-import EvaluacionHitosPage from "../../gestion_evaluacion/pages/EvaluacionHitosPage";
-import HistorialEvaluacionesPage from "../../gestion_evaluacion/pages/HistorialEvaluacionesPage";
-import DashboardAnaliticaPage from "../../gestion_analitica/pages/DashboardAnaliticaPage";
-import CatalogoInformesPage from "../../gestion_catalogo/pages/CatalogoInformesPage";
 import { Cargando, EstadoVacio, Tarjeta } from "../../../components/ui";
 
 // Roles que pueden consultar las iniciativas en nivel máximo de madurez (HU-13)
@@ -359,6 +361,7 @@ export default function RoleDashboardPage({ role, onNavigate, defaultModule, mos
         }
       }}
     >
+      <Suspense fallback={<Cargando texto="Cargando módulo…" />}>
       {mostrarPerfil ? (
         <TutorProfileForm onCancel={() => cambiarModulo(roleConfig.defaultModule)} />
       ) : (
@@ -432,6 +435,7 @@ export default function RoleDashboardPage({ role, onNavigate, defaultModule, mos
           )}
         </div>
       )}
+      </Suspense>
     </MainLayout>
   );
 }
