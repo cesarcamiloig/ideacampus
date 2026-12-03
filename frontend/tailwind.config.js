@@ -116,11 +116,6 @@ export default {
           from: { opacity: "0", transform: "scaleY(0.3)" },
           to: { opacity: "1", transform: "scaleY(1)" },
         },
-        // Serpiente de carga: un trazo recorre el borde (pathLength = 100)
-        serpiente: {
-          from: { strokeDashoffset: "0" },
-          to: { strokeDashoffset: "-100" },
-        },
         // Campana de notificaciones al pasar el mouse
         campana: {
           "0%, 100%": { transform: "rotate(0deg)" },
@@ -144,7 +139,6 @@ export default {
         emerger: "emerger 200ms cubic-bezier(0.23, 1, 0.32, 1) both",
         marcar: "marcar 260ms cubic-bezier(0.23, 1, 0.32, 1) both",
         campana: "campana 600ms ease-in-out",
-        serpiente: "serpiente 1.6s linear infinite",
       },
     },
   },

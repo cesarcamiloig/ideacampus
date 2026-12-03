@@ -45,57 +45,52 @@ function FondoCampus() {
   );
 }
 
-// Rueda de carga tipo serpiente: un trazo con estela da vueltas por el borde del rectángulo rojo,
-// sobre un riel tenue. pathLength="100" permite medir el recorrido en porcentaje del perímetro.
-function SerpienteCarga() {
-  const trazo = {
-    x: 0,
-    y: 0,
-    width: "100%",
-    height: "100%",
-    rx: 22,
-    pathLength: 100,
-    fill: "none",
-    strokeLinecap: "round",
-  };
+// Rueda de carga circular y rayada: un arco de rayitas (no el círculo completo) que gira.
+// El arco cubre ~70 % de la circunferencia (pathLength = 100); el resto queda vacío.
+const RAYAS = 9;
+const RAYA = 4.2;
+const ESPACIO = 3.6;
+const PATRON_RAYAS = [
+  ...Array.from({ length: RAYAS - 1 }, () => [RAYA, ESPACIO]).flat(),
+  RAYA,
+  100 - (RAYAS * RAYA + (RAYAS - 1) * ESPACIO),
+].join(" ");
+
+function RuedaCarga() {
   return (
-    <svg
-      className="pointer-events-none absolute -inset-[7px] h-[calc(100%+14px)] w-[calc(100%+14px)] overflow-visible animate-desvanecer"
+    <div
+      className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-ufps/75 backdrop-blur-[2px] animate-desvanecer"
       aria-hidden="true"
     >
-      {/* Riel */}
-      <rect {...trazo} stroke="rgba(255,255,255,0.22)" strokeWidth="3" />
-      {/* Estela: más larga y tenue */}
-      <rect
-        {...trazo}
-        stroke="rgba(255,255,255,0.4)"
-        strokeWidth="3.5"
-        strokeDasharray="30 70"
-        className="animate-serpiente motion-reduce:animate-none"
-      />
-      {/* Cabeza: corta, brillante y adelantada a la estela */}
-      <rect
-        {...trazo}
-        stroke="#ffffff"
-        strokeWidth="4"
-        strokeDasharray="14 86"
-        className="animate-serpiente drop-shadow-[0_0_6px_rgba(255,255,255,0.9)] motion-reduce:animate-none"
-        style={{ animationDelay: "-0.26s" }}
-      />
-    </svg>
+      <svg viewBox="0 0 64 64" className="h-20 w-20 animate-[spin_1.1s_linear_infinite] motion-reduce:animate-none">
+        {/* Riel tenue */}
+        <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="6" />
+        {/* Arco rayado */}
+        <circle
+          cx="32"
+          cy="32"
+          r="26"
+          fill="none"
+          stroke="#ffffff"
+          strokeWidth="6"
+          strokeLinecap="butt"
+          pathLength="100"
+          strokeDasharray={PATRON_RAYAS}
+        />
+      </svg>
+    </div>
   );
 }
 
 function LoginCard({ status, errorMessage, googleButtonRef, rolSeleccionado, setRolSeleccionado, onVerCatalogo }) {
   const conectando = status === "loading";
   return (
-    // Mientras se conecta, una "serpiente" blanca recorre el borde de toda la tarjeta roja
-    // (en vez del texto "Conectando...")
+    // Mientras se conecta, una rueda de carga rayada gira sobre la tarjeta roja
     <div className="relative z-10 rounded-2xl shadow-[0_32px_80px_rgba(2,6,23,0.45)]">
-      {conectando && <SerpienteCarga />}
+      {conectando && <RuedaCarga />}
     <main
       className={`relative flex w-[min(88vw,366px)] flex-col items-center rounded-2xl border border-white/20 bg-ufps/95 px-6 pb-6 pt-7 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-sm transition-opacity duration-300 sm:w-[430px] sm:px-11 sm:pb-7 sm:pt-9 ${
-        conectando ? "[&>*:not(header)]:opacity-60" : ""
+        conectando ? "pointer-events-none" : ""
       }`}
       aria-labelledby="gennova-title"
       aria-busy={conectando}

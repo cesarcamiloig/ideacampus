@@ -65,9 +65,29 @@ export default function MainLayout({
         }
     })
 
+    // Con el menú escondido en escritorio, acercar el mouse al borde izquierdo lo asoma encima del
+    // contenido; al sacar el mouse se vuelve a esconder. La hamburguesa lo fija o lo esconde del todo.
+    const [menuAsomado, setMenuAsomado] = useState(false)
+    const temporizadorAsomo = React.useRef(null)
+
+    function asomarMenu() {
+        window.clearTimeout(temporizadorAsomo.current)
+        setMenuAsomado(true)
+    }
+
+    function esconderAsomo() {
+        window.clearTimeout(temporizadorAsomo.current)
+        // Pequeña espera: si el mouse sale un instante por el borde, el menú no parpadea
+        temporizadorAsomo.current = window.setTimeout(() => setMenuAsomado(false), 220)
+    }
+
+    useEffect(() => () => window.clearTimeout(temporizadorAsomo.current), [])
+
     function alternarMenu() {
         const esEscritorio = window.matchMedia?.("(min-width: 1024px)").matches
         if (esEscritorio) {
+            window.clearTimeout(temporizadorAsomo.current)
+            setMenuAsomado(false)
             setMenuEscritorioOculto((oculto) => {
                 try {
                     localStorage.setItem(CLAVE_MENU_OCULTO, oculto ? "0" : "1")
@@ -367,8 +387,8 @@ export default function MainLayout({
                     onClick={() => navegarA(item.id)}
                     aria-current={isActive ? "page" : undefined}
                     className={`group flex w-full items-center gap-3 py-3 text-left text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ufps/15 ${esHijo ? "pl-12 pr-6" : "px-6"} ${isActive
-                        ? "bg-slate-50 font-semibold text-slate-900"
-                        : "font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                        ? "bg-white font-semibold text-slate-900 shadow-sm"
+                        : "font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900"
                         }`}
                 >
                     <Icon
@@ -398,7 +418,7 @@ export default function MainLayout({
                     onClick={() => setGruposAbiertos((prev) => ({ ...prev, [grupo.id]: !prev[grupo.id] }))}
                     aria-expanded={abierto}
                     aria-controls={idSubmenu}
-                    className={`group flex w-full items-center gap-3 px-6 py-3 text-left text-sm transition-colors duration-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ufps/15 ${contieneActivo ? "font-semibold text-slate-900" : "font-medium text-slate-600"
+                    className={`group flex w-full items-center gap-3 px-6 py-3 text-left text-sm transition-colors duration-200 hover:bg-white/70 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ufps/15 ${contieneActivo ? "font-semibold text-slate-900" : "font-medium text-slate-600"
                         }`}
                 >
                     <Icon
@@ -434,17 +454,26 @@ export default function MainLayout({
                 />
             )}
 
+            {/* Franja invisible en el borde izquierdo: con el menú escondido, al llegar el mouse lo asoma */}
+            {menuEscritorioOculto && !menuAsomado && (
+                <div
+                    className="fixed inset-y-0 left-0 z-30 hidden w-3 lg:block"
+                    onMouseEnter={asomarMenu}
+                    aria-hidden="true"
+                />
+            )}
+
             {/* 1. SIDEBAR IZQUIERDO INSTITUCIONAL */}
             <aside
                 id="menu-lateral"
-                className={`fixed inset-y-0 left-0 z-40 w-64 max-w-[85vw] shrink-0 overflow-x-hidden overflow-y-auto border-r border-slate-200 bg-white shadow-xl transition-[transform,width,visibility] duration-300 ease-panel motion-reduce:transition-none lg:static lg:z-auto lg:max-w-none lg:translate-x-0 lg:shadow-sm ${menuMovilAbierto ? "translate-x-0" : "-translate-x-full"
-                    } ${menuEscritorioOculto ? "lg:invisible lg:w-0 lg:border-r-0" : "lg:visible lg:w-64"}`}
+                onMouseEnter={menuEscritorioOculto ? asomarMenu : undefined}
+                onMouseLeave={menuEscritorioOculto ? esconderAsomo : undefined}
+                className={`fixed inset-y-0 left-0 z-40 w-64 max-w-[85vw] shrink-0 overflow-x-hidden overflow-y-auto border-r border-slate-200 bg-slate-100 shadow-xl transition-[transform,visibility,box-shadow] duration-300 ease-panel motion-reduce:transition-none lg:max-w-none ${menuMovilAbierto ? "translate-x-0" : "-translate-x-full"
+                    } ${menuEscritorioOculto
+                        ? `lg:fixed lg:z-40 lg:w-64 lg:shadow-2xl ${menuAsomado ? "lg:visible lg:translate-x-0" : "lg:invisible lg:-translate-x-full"}`
+                        : "lg:visible lg:static lg:z-auto lg:translate-x-0 lg:shadow-none"}`}
             >
-                {/* Ancho fijo: al plegarse en escritorio el contenido no se reacomoda, solo se desliza */}
-                <div
-                    className={`flex min-h-full w-64 max-w-[85vw] flex-col justify-between transition-transform duration-300 ease-panel motion-reduce:transition-none lg:max-w-none ${menuEscritorioOculto ? "lg:-translate-x-full" : "lg:translate-x-0"
-                        }`}
-                >
+                <div className="flex min-h-full w-64 max-w-[85vw] flex-col justify-between lg:max-w-none">
                 <div>
                     {/* Logo UFPS y Marca GENNOVA */}
                     <div className="flex items-center gap-3 px-6 py-6">
@@ -459,7 +488,7 @@ export default function MainLayout({
                         <button
                             type="button"
                             onClick={() => setMenuMovilAbierto(false)}
-                            className="ml-auto flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ufps/15 lg:hidden"
+                            className="ml-auto flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-white/70 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ufps/15 lg:hidden"
                             aria-label="Cerrar menú"
                         >
                             <X className="h-5 w-5" />
@@ -475,7 +504,7 @@ export default function MainLayout({
                 </div>
 
                 {/* Footer del Sidebar: Identidad UFPS */}
-                <div className="px-6 py-6 text-[11px] text-slate-600 border-t border-slate-100">
+                <div className="px-6 py-6 text-[11px] text-slate-600 border-t border-slate-200">
                     <div className="flex items-center gap-2">
                         <img
                             src="/ufps-logo.png"
@@ -495,14 +524,14 @@ export default function MainLayout({
             {/* 2. ÁREA DE CONTENIDO */}
             <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
                 {/* Navbar superior */}
-                <header className="relative flex h-16 w-full shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 sm:px-6 lg:px-8">
+                <header className="relative flex h-16 w-full shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-slate-100 px-3 sm:px-6 lg:px-8">
                     <div className="absolute left-0 right-0 top-0 h-1 bg-ufps" />
 
                     <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                         <button
                             type="button"
                             onClick={alternarMenu}
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ufps/15"
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-white/70 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ufps/15"
                             aria-label="Mostrar u ocultar el menú"
                             aria-controls="menu-lateral"
                             aria-expanded={menuMovilAbierto}
@@ -541,7 +570,7 @@ export default function MainLayout({
                                 onClick={() => setProfileMenuOpen(!profileMenuOpen)}
                                 aria-expanded={profileMenuOpen}
                                 aria-haspopup="menu"
-                                className="flex min-h-10 select-none items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ufps/15 sm:gap-3"
+                                className="flex min-h-10 select-none items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-white/70 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ufps/15 sm:gap-3"
                             >
                                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">
                                     {initials}
