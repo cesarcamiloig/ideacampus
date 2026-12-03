@@ -45,69 +45,49 @@ function FondoCampus() {
   );
 }
 
-// Carga al iniciar sesión: una hilera de círculos rodea la tarjeta por fuera y un grupo de
-// círculos brillantes con estela da vueltas alrededor. No tapa ni desenfoca la tarjeta.
-// Con pathLength = 100, cada círculo ocupa 100 / CIRCULOS del perímetro; un trazo de largo 0 con
-// punta redonda dibuja un círculo.
-const CIRCULOS = 64;
-const PASO = 100 / CIRCULOS;
-const DURACION_S = 2.4;
+// Rueda de carga circular y rayada: un arco de rayitas (no el círculo completo) que gira.
+// El arco cubre ~70 % de la circunferencia (pathLength = 100); el resto queda vacío.
+const RAYAS = 9;
+const RAYA = 4.2;
+const ESPACIO = 3.6;
+const PATRON_RAYAS = [
+  ...Array.from({ length: RAYAS - 1 }, () => [RAYA, ESPACIO]).flat(),
+  RAYA,
+  100 - (RAYAS * RAYA + (RAYAS - 1) * ESPACIO),
+].join(" ");
 
-// n círculos seguidos y luego un hueco hasta completar el perímetro
-function patron(n) {
-  const huecos = Array.from({ length: n - 1 }, () => `0 ${PASO}`).join(" ");
-  return `${huecos} 0 ${100 - (n - 1) * PASO}`;
-}
-
-function CirculosCarga() {
-  const trazo = {
-    x: 0,
-    y: 0,
-    width: "100%",
-    height: "100%",
-    rx: 30,
-    pathLength: 100,
-    fill: "none",
-    strokeLinecap: "round",
-  };
-  const cabeza = 5;
-  const estela = 12;
-  // La cabeza va (estela - cabeza) círculos por delante de la estela
-  const adelanto = (((estela - cabeza) * DURACION_S) / CIRCULOS).toFixed(3);
+function RuedaCarga() {
   return (
-    <svg
-      className="pointer-events-none absolute -inset-[14px] h-[calc(100%+28px)] w-[calc(100%+28px)] overflow-visible animate-desvanecer"
+    <div
+      className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-ufps/75 backdrop-blur-[2px] animate-desvanecer"
       aria-hidden="true"
     >
-      {/* Hilera completa de círculos tenues */}
-      <rect {...trazo} stroke="rgba(255,255,255,0.28)" strokeWidth="5" strokeDasharray={`0 ${PASO}`} />
-      {/* Estela */}
-      <rect
-        {...trazo}
-        stroke="rgba(255,255,255,0.55)"
-        strokeWidth="6"
-        strokeDasharray={patron(estela)}
-        className="animate-puntos motion-reduce:animate-none"
-      />
-      {/* Cabeza brillante */}
-      <rect
-        {...trazo}
-        stroke="#ffffff"
-        strokeWidth="7"
-        strokeDasharray={patron(cabeza)}
-        className="animate-puntos drop-shadow-[0_0_4px_rgba(255,255,255,0.9)] motion-reduce:animate-none"
-        style={{ animationDelay: `-${adelanto}s` }}
-      />
-    </svg>
+      <svg viewBox="0 0 64 64" className="h-20 w-20 animate-[spin_1.1s_linear_infinite] motion-reduce:animate-none">
+        {/* Riel tenue */}
+        <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="6" />
+        {/* Arco rayado */}
+        <circle
+          cx="32"
+          cy="32"
+          r="26"
+          fill="none"
+          stroke="#ffffff"
+          strokeWidth="6"
+          strokeLinecap="butt"
+          pathLength="100"
+          strokeDasharray={PATRON_RAYAS}
+        />
+      </svg>
+    </div>
   );
 }
 
 function LoginCard({ status, errorMessage, googleButtonRef, rolSeleccionado, setRolSeleccionado, onVerCatalogo }) {
   const conectando = status === "loading";
   return (
-    // Mientras se conecta, círculos dan vueltas alrededor de la tarjeta roja, por fuera
+    // Mientras se conecta, una rueda de carga rayada gira sobre la tarjeta roja
     <div className="relative z-10 rounded-2xl shadow-[0_32px_80px_rgba(2,6,23,0.45)]">
-      {conectando && <CirculosCarga />}
+      {conectando && <RuedaCarga />}
     <main
       className={`relative flex w-[min(88vw,366px)] flex-col items-center rounded-2xl border border-white/20 bg-ufps/95 px-6 pb-6 pt-7 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-sm transition-opacity duration-300 sm:w-[430px] sm:px-11 sm:pb-7 sm:pt-9 ${
         conectando ? "pointer-events-none" : ""
